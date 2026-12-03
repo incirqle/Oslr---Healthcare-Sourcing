@@ -40,8 +40,10 @@ describe("public HTML delivery", () => {
     const bundle = { "index.html": { type: "asset", source: shell.replace('/src/main.tsx', '/assets/app.js') } };
     const emitted: { fileName: string; source: string }[] = [];
     const hook = plugin.generateBundle;
-    if (typeof hook !== "function") throw new Error("Missing public generation hook");
-    hook.call({ emitFile: (asset: { fileName: string; source: string }) => emitted.push(asset) } as never, {} as never, bundle as never, false);
+    if (!hook || typeof hook === "function") throw new Error("Public generation must run after Vite emits HTML");
+    expect(plugin.enforce).toBe("post");
+    expect(hook.order).toBe("post");
+    hook.handler.call({ emitFile: (asset: { fileName: string; source: string }) => emitted.push(asset) } as never, {} as never, bundle as never, false);
     expect(emitted.map(p => p.fileName).sort()).toEqual(pages.filter(p => p.path !== "/").map(p => `${p.path.slice(1)}/index.html`).sort());
     expect(emitted.find(p => p.fileName === "compare/doximity/index.html")?.source).toContain('/assets/app.js');
     expect(bundle["index.html"].source).toContain('<main id="main">');

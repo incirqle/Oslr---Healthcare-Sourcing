@@ -80,6 +80,7 @@ export function marketingPrerender(): Plugin {
   let root = process.cwd();
   return {
     name: "oslr-public-page-prerender",
+    enforce: "post",
     configResolved(config) { root = config.root; },
     transformIndexHtml: {
       order: "post",
@@ -90,7 +91,11 @@ export function marketingPrerender(): Plugin {
         return page ? renderPublicPage(html, page, readFileSync(page.file, "utf8")) : html;
       },
     },
-    generateBundle(_options, bundle) {
+    // Vite emits the HTML in its own generateBundle hook. Run after it,
+    // including when Lovable supplies its preview build configuration.
+    generateBundle: {
+      order: "post",
+      handler(_options, bundle) {
       const index = bundle["index.html"];
       if (!index || index.type !== "asset") throw new Error("Public prerender requires index.html output");
       const shell = String(index.source);
@@ -99,6 +104,7 @@ export function marketingPrerender(): Plugin {
         if (page.path === "/") index.source = source;
         else this.emitFile({ type: "asset", fileName: `${page.path.slice(1)}/index.html`, source });
       }
+      },
     },
   };
 }
