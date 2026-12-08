@@ -610,20 +610,8 @@ export function SearchResults({
   };
 
 
-  const geoBannerText = (() => {
-    const scope = geoScope?.effective_scope;
-    const city = geoScope?.requested_city;
-    if (scope === "state" && city && geoScope?.requested_state) {
-      return `Few results in ${toTitleCase(city)}, expanded to all of ${toTitleCase(geoScope.requested_state)}`;
-    }
-    if (scope === "metro" && city) {
-      return `Few results in ${toTitleCase(city)}, expanded to the wider metro area`;
-    }
-    if (scope === "semantic" && city) {
-      return `Few exact matches in ${toTitleCase(city)}, relaxed specialty/title filters but kept the location`;
-    }
-    return null;
-  })();
+  // Internal search-widening notes are never shown to users.
+  const geoBannerText: string | null = null;
 
   if (candidates.length === 0) {
     return (
