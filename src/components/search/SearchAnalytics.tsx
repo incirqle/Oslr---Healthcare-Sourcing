@@ -8,6 +8,10 @@ import { Button } from "@/components/ui/button";
 import { toTitleCase } from "./candidate-ui";
 import { TalentMap } from "./TalentMap";
 import { OrgLogo } from "./Avatars";
+import { useState } from "react";
+import type { Candidate } from "./SearchResults";
+import { placeOf, stateOf } from "@/lib/buildSearchAnalytics";
+import { ArrowLeft } from "lucide-react";
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -70,7 +74,19 @@ function CountList({ items, empty }: { items: { name: string; count: number }[];
 
 const tooltipStyle = { background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12, color: "hsl(var(--popover-foreground))" };
 
-export function SearchAnalytics({ data, onFilter, onAddCriteria }: { data: Data; onFilter: (f: AnalyticsFilter) => void; onAddCriteria?: () => void }) {
+export function SearchAnalytics({ data, onFilter, onAddCriteria, candidates = [] }: { data: Data; onFilter: (f: AnalyticsFilter) => void; onAddCriteria?: () => void; candidates?: Candidate[] }) {
+  const [focusState, setFocusState] = useState<string | null>(null);
+  const [focusCity, setFocusCity] = useState<string | null>(null);
+  const pickState = (st: string | null) => { setFocusState(st); setFocusCity(null); };
+  const pickCity = (city: string, state: string) => { setFocusState(state); setFocusCity(`${city}|${state}`); };
+  const inView = focusCity ? candidates.filter((c) => placeOf(c) === focusCity)
+    : focusState ? candidates.filter((c) => stateOf(c) === focusState) : [];
+  const viewEmployers = (() => {
+    const m = new Map<string, number>();
+    for (const c of inView) { const e = (c.current_employer ?? "").trim(); if (e) m.set(e, (m.get(e) ?? 0) + 1); }
+    return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  })();
+  const stateCities = focusState ? data.places.filter((p) => p.state === focusState) : [];
   const coverageRows = data.coverage.map((c) => ({ id: c.id, name: c.must_have ? `${c.title} (must-have)` : c.title, ...c.counts }));
   const employerTotal = data.employer.private_practice + data.employer.hospital_employed + data.employer.unknown;
   const addButton = onAddCriteria && (
@@ -96,20 +112,72 @@ export function SearchAnalytics({ data, onFilter, onAddCriteria }: { data: Data;
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="font-display text-[16px] font-semibold text-foreground">Where they are</h3>
           <p className="text-[13.5px] text-muted-foreground">
-            {data.located > 0 ? `${data.located} of ${kept} list a US state. Click a city or state to see those candidates.` : "No US state is listed on these profiles."}
+            {data.located > 0 ? `${data.located} of ${kept} list a US state. Click a state to zoom in, then a city to see who is there.` : "No US state is listed on these profiles."}
           </p>
         </div>
         <div className="mt-3 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
-          <TalentMap states={data.states} places={data.places}
-            onSelect={(st) => st && onFilter({ kind: "state", state: st, label: `In ${toTitleCase(st)}` })}
-            onSelectCity={(city, state) => onFilter({ kind: "city", city, state, label: `In ${toTitleCase(city)}, ${toTitleCase(state)}` })} />
+          <TalentMap states={data.states} places={data.places} selected={focusState} selectedCity={focusCity}
+            onSelect={pickState} onSelectCity={pickCity} />
+          {focusState ? (
+            <div className="min-w-0">
+              <button type="button" onClick={() => focusCity ? setFocusCity(null) : pickState(null)}
+                className="mb-3 inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[13px] font-medium text-muted-foreground hover:bg-muted/50 hover:text-foreground">
+                <ArrowLeft className="h-3.5 w-3.5" /> {focusCity ? `All of ${toTitleCase(focusState)}` : "All states"}
+              </button>
+              <p className="font-display text-[18px] font-semibold text-foreground">
+                {focusCity ? `${toTitleCase(focusCity.split("|")[0])}, ${toTitleCase(focusState)}` : toTitleCase(focusState)}
+              </p>
+              <p className="text-[13px] text-muted-foreground">{inView.length} {inView.length === 1 ? "candidate" : "candidates"}</p>
+              {!focusCity && stateCities.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {stateCities.slice(0, 12).map((c) => (
+                    <button type="button" key={c.city} onClick={() => pickCity(c.city, c.state)}
+                      className="rounded-full border border-border px-2.5 py-1 text-[12.5px] text-foreground hover:bg-muted/50">
+                      {toTitleCase(c.city)} <span className="tabular-nums text-muted-foreground">{c.count}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {viewEmployers.length > 0 && (
+                <>
+                  <p className="mb-1.5 mt-4 text-[12.5px] font-medium uppercase tracking-wide text-muted-foreground">Top employers</p>
+                  <ul className="space-y-1">
+                    {viewEmployers.map(([name, n]) => (
+                      <li key={name} className="flex items-center gap-2 text-[13.5px]">
+                        <OrgLogo name={name} className="h-5 w-5" />
+                        <span className="min-w-0 flex-1 truncate text-foreground">{toTitleCase(name)}</span>
+                        <span className="tabular-nums text-muted-foreground">{n}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              <p className="mb-1.5 mt-4 text-[12.5px] font-medium uppercase tracking-wide text-muted-foreground">Candidates</p>
+              <ul className="max-h-[280px] space-y-0.5 overflow-y-auto pr-1">
+                {inView.slice(0, 50).map((c) => (
+                  <li key={c.id} className="rounded-md px-2 py-1.5 hover:bg-muted/40">
+                    <p className="truncate text-[13.5px] font-medium text-foreground">{toTitleCase(c.full_name)}</p>
+                    <p className="truncate text-[12.5px] text-muted-foreground">{[c.title && toTitleCase(c.title), c.current_employer && toTitleCase(c.current_employer)].filter(Boolean).join(" · ")}</p>
+                  </li>
+                ))}
+              </ul>
+              {inView.length > 0 && (
+                <Button size="sm" className="mt-3 w-full"
+                  onClick={() => focusCity
+                    ? onFilter({ kind: "city", city: focusCity.split("|")[0], state: focusState, label: `In ${toTitleCase(focusCity.split("|")[0])}, ${toTitleCase(focusState)}` })
+                    : onFilter({ kind: "state", state: focusState, label: `In ${toTitleCase(focusState)}` })}>
+                  Open {inView.length} in candidate list
+                </Button>
+              )}
+            </div>
+          ) : (
           <div className="min-w-0">
             <p className="mb-2 text-[12.5px] font-medium uppercase tracking-wide text-muted-foreground">Top states</p>
             {data.states.length === 0 ? <Empty>None listed.</Empty> : (
               <ul className="space-y-1">
                 {data.states.slice(0, 8).map((st) => (
                   <li key={st.name}>
-                    <button type="button" onClick={() => onFilter({ kind: "state", state: st.name, label: `In ${toTitleCase(st.name)}` })}
+                    <button type="button" onClick={() => pickState(st.name)}
                       className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-md px-2 py-1.5 text-left text-[14px] hover:bg-muted/50">
                       <span className="truncate text-foreground">{toTitleCase(st.name)}</span>
                       <span className="tabular-nums font-medium text-foreground">{st.count}</span>
@@ -126,7 +194,7 @@ export function SearchAnalytics({ data, onFilter, onAddCriteria }: { data: Data;
                 <p className="mb-2 mt-5 text-[12.5px] font-medium uppercase tracking-wide text-muted-foreground">Top cities</p>
                 <div className="flex flex-wrap gap-1.5">
                   {data.places.slice(0, 10).map((c) => (
-                    <button type="button" key={`${c.city}|${c.state}`} onClick={() => onFilter({ kind: "city", city: c.city, state: c.state, label: `In ${toTitleCase(c.city)}, ${toTitleCase(c.state)}` })}
+                    <button type="button" key={`${c.city}|${c.state}`} onClick={() => pickCity(c.city, c.state)}
                       className="rounded-full border border-border px-2.5 py-1 text-[12.5px] text-foreground hover:bg-muted/50">
                       {toTitleCase(c.city)} <span className="tabular-nums text-muted-foreground">{c.count}</span>
                     </button>
@@ -135,6 +203,7 @@ export function SearchAnalytics({ data, onFilter, onAddCriteria }: { data: Data;
               </>
             )}
           </div>
+          )}
         </div>
       </section>
 

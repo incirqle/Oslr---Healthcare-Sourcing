@@ -894,6 +894,7 @@ export default function SearchPage() {
             {resultsTab === "analytics" && searchPhase === "done" && (
               <SearchAnalytics
                 data={analytics}
+                candidates={ranked.kept}
                 onAddCriteria={() => setCriteriaOpen(true)}
                 onFilter={(fl) => { setAnalyticsFilter(fl); setPage(1); setRevealedCount(Number.MAX_SAFE_INTEGER); setResultsTab("results"); }}
               />

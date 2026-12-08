@@ -44,10 +44,13 @@ function geocode(city: string, state: string): Promise<[number, number] | null> 
 }
 
 /** Map of candidates: zooms to the states they are in, with a dot per city sized by count. */
-export function TalentMap({ states, places = [], onSelect, onSelectCity, selected }: {
+export function TalentMap({ states, places = [], onSelect, onSelectCity, selected, selectedCity }: {
   states: { name: string; count: number }[];
   places?: Place[];
+  /** State zoomed into; the map fits to it and shows its counties. */
   selected?: string | null;
+  /** "city|state" of the highlighted dot. */
+  selectedCity?: string | null;
   onSelect?: (state: string | null) => void;
   onSelectCity?: (city: string, state: string) => void;
 }) {
@@ -64,20 +67,21 @@ export function TalentMap({ states, places = [], onSelect, onSelectCity, selecte
     const topo = statesTopo as any;
     const fc = feature(topo, topo.objects.states) as unknown as GeoJSON.FeatureCollection<GeoJSON.Geometry, { name: string }>;
     const activeF = fc.features.filter((f) => counts.has(f.properties.name.toLowerCase()));
-    const target = !wide && activeF.length > 0 && activeF.length < 12 ? { type: "FeatureCollection", features: activeF } as GeoJSON.FeatureCollection : fc;
+    const focusF = selected ? fc.features.find((f) => f.properties.name.toLowerCase() === selected) : undefined;
+    const target = focusF ? focusF : !wide && activeF.length > 0 && activeF.length < 12 ? { type: "FeatureCollection", features: activeF } as GeoJSON.FeatureCollection : fc;
     const projection = geoAlbersUsa().fitExtent([[40, 30], [W - 40, H - 30]], target);
     const p = geoPath(projection);
     return {
       path: p,
-      active: activeF,
+      active: focusF ? [focusF] : activeF,
       shapes: fc.features.map((f: StateFeature) => {
         const c = p.centroid(f);
         return { name: f.properties.name.toLowerCase(), d: p(f) ?? "", cx: c[0], cy: c[1] };
       }),
     };
-  }, [counts, wide]);
+  }, [counts, wide, selected]);
 
-  const zoomed = !wide && active.length > 0 && active.length < 12;
+  const zoomed = !!selected || (!wide && active.length > 0 && active.length < 12);
 
   // County lines inside the states with candidates, loaded only when zoomed in.
   useEffect(() => {
@@ -111,7 +115,7 @@ export function TalentMap({ states, places = [], onSelect, onSelectCity, selecte
     const xy = c ? projection(c) : null;
     return xy ? [{ ...p, x: xy[0], y: xy[1], r: 5 + 17 * Math.sqrt(p.count / maxCity) }] : [];
   }).sort((a, b) => b.count - a.count);
-  const labelled = new Set(dots.slice(0, 8).map((d) => `${d.city}|${d.state}`));
+  const labelled = new Set(dots.slice(0, selected ? 14 : 8).map((d) => `${d.city}|${d.state}`));
 
   const move = (e: React.MouseEvent, label: string, n: number) => {
     const r = wrap.current!.getBoundingClientRect();
@@ -120,7 +124,7 @@ export function TalentMap({ states, places = [], onSelect, onSelectCity, selecte
 
   return (
     <div ref={wrap} className="relative overflow-hidden rounded-lg">
-      {active.length > 0 && active.length < 12 && (
+      {!selected && active.length > 0 && active.length < 12 && (
         <button type="button" onClick={() => setWide((w) => !w)}
           className="absolute right-2 top-2 z-10 rounded-md border border-border bg-card px-2.5 py-1 text-[12.5px] font-medium text-foreground hover:bg-muted/60">
           {wide ? "Zoom to candidates" : "Show whole US"}
@@ -163,13 +167,13 @@ export function TalentMap({ states, places = [], onSelect, onSelectCity, selecte
           <g key={`${d.city}|${d.state}`} className="cursor-pointer"
             onMouseMove={(e) => move(e, `${toTitleCase(d.city)}, ${toTitleCase(d.state)}`, d.count)}
             onMouseLeave={() => setHover(null)}
-            onClick={() => onSelectCity?.(d.city, d.state)}>
-            <circle cx={d.x} cy={d.y} r={d.r} style={{ fill: "hsl(var(--primary))", fillOpacity: 0.85, stroke: "hsl(var(--background))", strokeWidth: 1.5 }} />
+            onClick={(e) => { e.stopPropagation(); onSelectCity?.(d.city, d.state); }}>
+            <circle cx={d.x} cy={d.y} r={d.r} style={{ fill: "hsl(var(--primary))", fillOpacity: selectedCity && selectedCity !== `${d.city}|${d.state}` ? 0.45 : 0.85, stroke: selectedCity === `${d.city}|${d.state}` ? "hsl(var(--foreground))" : "hsl(var(--background))", strokeWidth: selectedCity === `${d.city}|${d.state}` ? 2.5 : 1.5 }} />
             {d.r >= 11 && (
               <text x={d.x} y={d.y + 4} textAnchor="middle" pointerEvents="none" className="font-semibold tabular-nums"
                 style={{ fontSize: 12, fill: "hsl(var(--primary-foreground))" }}>{d.count}</text>
             )}
-            {labelled.has(`${d.city}|${d.state}`) && (
+            {(labelled.has(`${d.city}|${d.state}`) || selectedCity === `${d.city}|${d.state}`) && (
               <text x={d.x + d.r + 4} y={d.y + 4} pointerEvents="none" className="font-medium"
                 style={{ fontSize: 12.5, fill: "hsl(var(--foreground))", paintOrder: "stroke", stroke: "hsl(var(--card))", strokeWidth: 3 }}>
                 {toTitleCase(d.city)}
