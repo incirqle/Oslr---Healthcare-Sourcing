@@ -37,6 +37,16 @@ export interface SearchAnalytics {
   /** Kept candidates whose profile names a US state. */
   located: number;
   employers: { name: string; count: number }[];
+  /** Kept candidates per city, with the state the city sits in (for the map). */
+  places: { city: string; state: string; count: number }[];
+}
+
+/** Lowercase "city|state" key for a candidate, or null. */
+export function placeOf(c: Candidate): string | null {
+  const st = stateOf(c);
+  const city = (str(raw(c).location_locality) || str(c.location?.split(",")[0])).toLowerCase();
+  if (!st || !city || US_STATES.has(city) || STATE_ABBR[city] || city === st) return null;
+  return `${city}|${st}`;
 }
 
 const STATE_ABBR: Record<string, string> = {
@@ -214,9 +224,13 @@ export function buildSearchAnalytics(
     if (e) empCounts.set(e, (empCounts.get(e) ?? 0) + 1);
   }
   const states = top(stateCounts, 60);
+  const placeCounts = new Map<string, number>();
+  for (const c of results) { const k = placeOf(c); if (k) placeCounts.set(k, (placeCounts.get(k) ?? 0) + 1); }
+  const places = top(placeCounts, 200).map(({ name, count }) => { const [city, state] = name.split("|"); return { city, state, count }; });
 
   return {
     states,
+    places,
     located: states.reduce((a, b) => a + b.count, 0),
     employers: top(empCounts, 8),
     funnel,

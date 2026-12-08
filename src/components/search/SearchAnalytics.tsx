@@ -22,6 +22,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 export type AnalyticsFilter =
   | { kind: "criterion"; id: string; status: CriterionVerdict; label: string }
   | { kind: "state"; state: string; label: string }
+  | { kind: "city"; city: string; state: string; label: string }
   | { kind: "employer"; employer: string; label: string };
 
 /** Verdict colors, same tokens as the results table. Used for verdicts only. */
@@ -95,11 +96,13 @@ export function SearchAnalytics({ data, onFilter, onAddCriteria }: { data: Data;
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="font-display text-[16px] font-semibold text-foreground">Where they are</h3>
           <p className="text-[13.5px] text-muted-foreground">
-            {data.located > 0 ? `${data.located} of ${kept} list a US state. Click a state to see those candidates.` : "No US state is listed on these profiles."}
+            {data.located > 0 ? `${data.located} of ${kept} list a US state. Click a city or state to see those candidates.` : "No US state is listed on these profiles."}
           </p>
         </div>
         <div className="mt-3 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
-          <TalentMap states={data.states} onSelect={(st) => st && onFilter({ kind: "state", state: st, label: `In ${toTitleCase(st)}` })} />
+          <TalentMap states={data.states} places={data.places}
+            onSelect={(st) => st && onFilter({ kind: "state", state: st, label: `In ${toTitleCase(st)}` })}
+            onSelectCity={(city, state) => onFilter({ kind: "city", city, state, label: `In ${toTitleCase(city)}, ${toTitleCase(state)}` })} />
           <div className="min-w-0">
             <p className="mb-2 text-[12.5px] font-medium uppercase tracking-wide text-muted-foreground">Top states</p>
             {data.states.length === 0 ? <Empty>None listed.</Empty> : (
@@ -118,14 +121,15 @@ export function SearchAnalytics({ data, onFilter, onAddCriteria }: { data: Data;
                 ))}
               </ul>
             )}
-            {data.cities.length > 0 && (
+            {data.places.length > 0 && (
               <>
                 <p className="mb-2 mt-5 text-[12.5px] font-medium uppercase tracking-wide text-muted-foreground">Top cities</p>
                 <div className="flex flex-wrap gap-1.5">
-                  {data.cities.slice(0, 6).map((c) => (
-                    <span key={c.name} className="rounded-full border border-border px-2.5 py-1 text-[12.5px] text-foreground">
-                      {toTitleCase(c.name)} <span className="tabular-nums text-muted-foreground">{c.count}</span>
-                    </span>
+                  {data.places.slice(0, 10).map((c) => (
+                    <button type="button" key={`${c.city}|${c.state}`} onClick={() => onFilter({ kind: "city", city: c.city, state: c.state, label: `In ${toTitleCase(c.city)}, ${toTitleCase(c.state)}` })}
+                      className="rounded-full border border-border px-2.5 py-1 text-[12.5px] text-foreground hover:bg-muted/50">
+                      {toTitleCase(c.city)} <span className="tabular-nums text-muted-foreground">{c.count}</span>
+                    </button>
                   ))}
                 </div>
               </>
