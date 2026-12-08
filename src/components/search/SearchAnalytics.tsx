@@ -7,7 +7,7 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toTitleCase } from "./candidate-ui";
 import { TalentMap } from "./TalentMap";
-import { OrgLogo } from "./Avatars";
+import { OrgLogo, PersonAvatar, faviconUrl } from "./Avatars";
 import { useState } from "react";
 import type { Candidate } from "./SearchResults";
 import { placeOf, stateOf } from "@/lib/buildSearchAnalytics";
@@ -82,9 +82,13 @@ export function SearchAnalytics({ data, onFilter, onAddCriteria, candidates = []
   const inView = focusCity ? candidates.filter((c) => placeOf(c) === focusCity)
     : focusState ? candidates.filter((c) => stateOf(c) === focusState) : [];
   const viewEmployers = (() => {
-    const m = new Map<string, number>();
-    for (const c of inView) { const e = (c.current_employer ?? "").trim(); if (e) m.set(e, (m.get(e) ?? 0) + 1); }
-    return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const m = new Map<string, { n: number; logo: string | null; domain: string | null }>();
+    for (const c of inView) {
+      const e = (c.current_employer ?? "").trim(); if (!e) continue;
+      const cur = m.get(e) ?? { n: 0, logo: null, domain: null };
+      m.set(e, { n: cur.n + 1, logo: cur.logo ?? c.company_logo_url ?? null, domain: cur.domain ?? c.company_domain ?? null });
+    }
+    return [...m.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 6);
   })();
   const stateCities = focusState ? data.places.filter((p) => p.state === focusState) : [];
   const coverageRows = data.coverage.map((c) => ({ id: c.id, name: c.must_have ? `${c.title} (must-have)` : c.title, ...c.counts }));
@@ -115,7 +119,7 @@ export function SearchAnalytics({ data, onFilter, onAddCriteria, candidates = []
             {data.located > 0 ? `${data.located} of ${kept} list a US state. Click a state to zoom in, then a city to see who is there.` : "No US state is listed on these profiles."}
           </p>
         </div>
-        <div className="mt-3 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
+        <div className="mt-3 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
           <TalentMap states={data.states} places={data.places} selected={focusState} selectedCity={focusCity}
             onSelect={pickState} onSelectCity={pickCity} />
           {focusState ? (
@@ -141,23 +145,44 @@ export function SearchAnalytics({ data, onFilter, onAddCriteria, candidates = []
               {viewEmployers.length > 0 && (
                 <>
                   <p className="mb-1.5 mt-4 text-[12.5px] font-medium uppercase tracking-wide text-muted-foreground">Top employers</p>
-                  <ul className="space-y-1">
-                    {viewEmployers.map(([name, n]) => (
-                      <li key={name} className="flex items-center gap-2 text-[13.5px]">
-                        <OrgLogo name={name} className="h-5 w-5" />
-                        <span className="min-w-0 flex-1 truncate text-foreground">{toTitleCase(name)}</span>
-                        <span className="tabular-nums text-muted-foreground">{n}</span>
-                      </li>
-                    ))}
+                  <ul className="grid grid-cols-1 gap-1.5">
+                    {viewEmployers.map(([name, e]) => {
+                      const share = inView.length ? e.n / inView.length : 0;
+                      return (
+                        <li key={name}>
+                          <button type="button" onClick={() => onFilter({ kind: "employer", employer: name, label: `At ${toTitleCase(name)}` })}
+                            className="group flex w-full items-center gap-2.5 rounded-lg border border-border bg-background/40 px-2.5 py-2 text-left transition-colors hover:border-primary/40 hover:bg-muted/40 active:scale-[0.99]">
+                            <OrgLogo name={name} src={e.logo} fallbackSrc={faviconUrl(e.domain)} className="h-8 w-8" />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[13.5px] font-medium text-foreground">{toTitleCase(name)}</span>
+                              <span className="mt-1 block h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                                <span className="block h-full origin-left rounded-full bg-primary" style={{ transform: `scaleX(${share})` }} />
+                              </span>
+                            </span>
+                            <span className="tabular-nums text-[13px] font-semibold text-foreground">{e.n}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </>
               )}
               <p className="mb-1.5 mt-4 text-[12.5px] font-medium uppercase tracking-wide text-muted-foreground">Candidates</p>
-              <ul className="max-h-[280px] space-y-0.5 overflow-y-auto pr-1">
+              <ul className="max-h-[360px] space-y-0.5 overflow-y-auto pr-1">
                 {inView.slice(0, 50).map((c) => (
-                  <li key={c.id} className="rounded-md px-2 py-1.5 hover:bg-muted/40">
-                    <p className="truncate text-[13.5px] font-medium text-foreground">{toTitleCase(c.full_name)}</p>
-                    <p className="truncate text-[12.5px] text-muted-foreground">{[c.title && toTitleCase(c.title), c.current_employer && toTitleCase(c.current_employer)].filter(Boolean).join(" · ")}</p>
+                  <li key={c.id} className="flex items-center gap-2.5 rounded-lg px-2 py-2 hover:bg-muted/40">
+                    <div className="relative shrink-0">
+                      <PersonAvatar name={c.full_name} src={c.profile_pic_url} className="h-10 w-10 ring-1 ring-border" />
+                      {c.current_employer && (
+                        <OrgLogo name={c.current_employer} src={c.company_logo_url} fallbackSrc={faviconUrl(c.company_domain)}
+                          className="absolute -bottom-1 -right-1 h-[18px] w-[18px] rounded ring-2 ring-card" textClassName="text-[7px]" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13.5px] font-medium text-foreground">{toTitleCase(c.full_name)}</p>
+                      {c.title && <p className="truncate text-[12.5px] text-muted-foreground">{toTitleCase(c.title)}</p>}
+                      {c.current_employer && <p className="truncate text-[12px] text-muted-foreground/80">{toTitleCase(c.current_employer)}</p>}
+                    </div>
                   </li>
                 ))}
               </ul>
