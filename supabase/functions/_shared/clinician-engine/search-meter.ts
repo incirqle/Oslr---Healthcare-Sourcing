@@ -1,10 +1,11 @@
 // search-meter.ts — per-user search metering + bot protection.
 //
 // Only a NEW search counts. Pagination, filter refinements of the same
-// query, the preview→results pair, and exact repeats within 4 hours are free.
+// query, the preview→results pair, and exact repeats within 30 days are free.
 // Counted searches go through: a token bucket (burst then steady refill),
-// an hourly backstop, a daily cap (UTC midnight reset) and a "scraper sweep"
-// tripwire (many unique searches with zero engagement).
+// an hourly backstop and a daily cap (UTC midnight reset).
+// Browser headers and lack of profile opens are not evidence of automation.
+// Authentication is enforced by the calling handler before metering.
 // deno-lint-ignore-file no-explicit-any
 
 export const METER = {
@@ -13,8 +14,6 @@ export const METER = {
   hourly: 60,
   daily: 150,
   repeatWindowMs: 30 * 24 * 60 * 60 * 1000,
-  sweepSize: 20,
-  sweepPauseMs: 10 * 60 * 1000,
 };
 
 export interface MeterUsage { used: number; limit: number; resets_at: string }
@@ -25,12 +24,6 @@ export type MeterDecision =
 
 export function normalizeQuery(q: string): string {
   return q.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
-}
-
-export function isBrowserAgent(ua: string | null): boolean {
-  if (!ua) return false;
-  if (!/Mozilla\//.test(ua)) return false;
-  return !/(python-requests|curl\/|wget|axios|node-fetch|undici|puppeteer|scrapy|go-http-client|claude|anthropic|gptbot|httpx|aiohttp)/i.test(ua);
 }
 
 function startOfUtcDay(now: number): number {
@@ -78,11 +71,6 @@ export async function meterSearch(
     return { ok: false, status, code, message, retry_after_ms: retry, usage: await usageFor(admin, userId, now) };
   };
 
-  if (!isBrowserAgent(opts.userAgent)) {
-    return block(403, "automated_client",
-      "Oslr searches must be run from the Oslr app in a web browser. Automated tools aren't allowed.", 0);
-  }
-
   // Pagination is always free, and counts as real engagement.
   if (opts.page > 0) {
     await logEngagement(admin, userId, "page");
@@ -126,27 +114,6 @@ export async function meterSearch(
   if (wait > 0) {
     return block(429, "burst",
       "Searching quickly — please take a moment while results settle.", wait);
-  }
-
-  // Scraper-sweep tripwire: last N searches all different, zero engagement.
-  const { data: lastN } = await admin.from("search_meter_events").select("created_at, query_norm")
-    .eq("user_id", userId).eq("kind", "search")
-    .order("created_at", { ascending: false }).limit(METER.sweepSize);
-  const rows = (lastN ?? []) as { created_at: string; query_norm: string }[];
-  if (rows.length >= METER.sweepSize && new Set(rows.map((r) => r.query_norm)).size === rows.length) {
-    const since = rows[rows.length - 1].created_at;
-    const latest = Date.parse(rows[0].created_at);
-    const [{ count: engaged }, { count: saved }] = await Promise.all([
-      admin.from("search_meter_events").select("id", { count: "exact", head: true })
-        .eq("user_id", userId).in("kind", ["page", "open"]).gte("created_at", since),
-      admin.from("candidates").select("id", { count: "exact", head: true })
-        .eq("added_by", userId).gte("created_at", since),
-    ]);
-    if ((engaged ?? 0) === 0 && (saved ?? 0) === 0 && now - latest < METER.sweepPauseMs) {
-      return block(429, "sweep_pause",
-        "We've paused new searches for a few minutes because of unusual activity. Open a profile or save a candidate from your current results, or try again shortly.",
-        latest + METER.sweepPauseMs - now);
-    }
   }
 
   await admin.from("search_meter_events").insert({ user_id: userId, kind: "search", query_norm: qn });
