@@ -22,6 +22,7 @@ export interface AgentRow {
   preferences: { weights: Record<string, number>; skip: { cities: string[]; employers: string[]; features?: string[] } };
   created_at: string;
   stats?: { waiting: number; approved: number; passed: number };
+  preview?: { faces: { name: string; pic: string }[]; logos: { name: string; logo: string | null; domain: string | null }[] };
 }
 
 export interface PoolItem {

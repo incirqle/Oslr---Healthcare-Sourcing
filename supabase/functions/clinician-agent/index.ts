@@ -67,17 +67,26 @@ Deno.serve(async (req) => {
         .neq("status", "closed").order("created_at", { ascending: false });
       const ids = (agents ?? []).map((a) => a.id);
       const { data: pool } = ids.length
-        ? await admin.from("clin_agent_pool").select("agent_id, decision, served_at, pruned").in("agent_id", ids)
+        ? await admin.from("clin_agent_pool").select("agent_id, decision, served_at, pruned, name:profile->>full_name, pic:profile->>profile_pic_url, employer:profile->>current_employer, logo:profile->>company_logo_url, domain:profile->>company_domain").in("agent_id", ids).order("served_at", { ascending: false, nullsFirst: false })
         : { data: [] };
       const stats: Record<string, { waiting: number; approved: number; passed: number }> = {};
+      const preview: Record<string, { faces: { name: string; pic: string }[]; logos: { name: string; logo: string | null; domain: string | null }[] }> = {};
       for (const p of pool ?? []) {
         const s = (stats[p.agent_id] ??= { waiting: 0, approved: 0, passed: 0 });
         if (p.decision === "approved") s.approved++;
         else if (p.decision === "passed") s.passed++;
         else if (p.served_at && !p.pruned) s.waiting++;
+        // Light face/logo preview from data already stored; never a paid lookup.
+        const live = p.decision === "approved" || (!p.decision && p.served_at && !p.pruned);
+        if (!live) continue;
+        const pv = (preview[p.agent_id] ??= { faces: [], logos: [] });
+        if (pv.faces.length < 5 && p.pic) pv.faces.push({ name: String(p.name ?? ""), pic: String(p.pic) });
+        const emp = String(p.employer ?? "").trim();
+        if (emp && pv.logos.length < 4 && !pv.logos.some((l) => l.name.toLowerCase() === emp.toLowerCase()))
+          pv.logos.push({ name: emp, logo: p.logo ? String(p.logo) : null, domain: p.domain ? String(p.domain) : null });
       }
       const policy = agentPolicy(feat?.plan);
-      return json({ agents: (agents ?? []).map((a) => ({ ...a, stats: stats[a.id] ?? { waiting: 0, approved: 0, passed: 0 } })),
+      return json({ agents: (agents ?? []).map((a) => ({ ...a, stats: stats[a.id] ?? { waiting: 0, approved: 0, passed: 0 }, preview: preview[a.id] ?? { faces: [], logos: [] } })),
         metering: { ...policy, active: activeAgentCount(agents ?? [], feat?.plan, caller.userId), build_credits: agentBuildCredits(pass?.unlimited_access === true), pass_ends_at: await activePassEnd(admin, companyId) } });
     }
 

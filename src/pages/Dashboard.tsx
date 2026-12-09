@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useAgents, useAgentsEnabled } from "@/hooks/useAgents";
+import { FaceStack } from "@/components/agents/AgentTile";
 import { useQuery } from "@tanstack/react-query";
 import { useCompany } from "@/hooks/useCompany";
 import { useCreditBalance } from "@/hooks/useContactEnrich";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Users, FolderKanban, Search, Zap, ArrowRight } from "lucide-react";
+import { FolderKanban, Search, Zap, ArrowRight, ArrowUpRight, Bot } from "lucide-react";
 import { AppLayout } from "@/components/AppLayout";
 import { ActiveAgentsStrip } from "@/components/agents/ActiveAgentsStrip";
 import { useAuth } from "@/hooks/useAuth";
@@ -27,6 +29,19 @@ function timeAgo(iso: string) {
   const h = Math.round(m / 60);
   if (h < 24) return `${h}h ago`;
   return `${Math.round(h / 24)}d ago`;
+}
+
+function TileHead({ icon: Icon, title, sub, to }: { icon: typeof Search; title: string; sub: string; to: string }) {
+  return (
+    <Link to={to} className="group flex items-start gap-3">
+      <span className="hero-glass flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"><Icon className="h-5 w-5" /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-display text-[18px] font-semibold tracking-tight">{title}</span>
+        <span className="hero-muted block text-[13px]">{sub}</span>
+      </span>
+      <ArrowUpRight className="hero-muted h-4 w-4 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+    </Link>
+  );
 }
 
 export default function Dashboard() {
@@ -64,33 +79,85 @@ export default function Dashboard() {
     },
   });
 
-  const kpis = [
-    { title: "Saved Clinicians", value: metric(stats?.candidates.total ?? 0), sub: `+${stats?.candidates.thisWeek ?? 0} this week`, icon: Users, to: "/contacts" },
-    { title: "Active Projects", value: metric(stats?.projects.total ?? 0), sub: `${stats?.projects.activeRecent ?? 0} active this week`, icon: FolderKanban, to: "/projects" },
-    { title: "Searches Today", value: metric(stats?.searches.today ?? 0), sub: "Run by you today", icon: Search, to: "/settings?tab=monitoring" },
-    { title: "Available Credits", value: credits === null ? "-" : credits.toLocaleString(), sub: "Shared workspace pool", icon: Zap, to: "/settings?tab=billing" },
-  ];
+  const navigate = useNavigate();
+  const [q, setQ] = useState("");
+  const { data: agentsOn } = useAgentsEnabled();
+  const { data: agents = [] } = useAgents(!!agentsOn);
+  const waiting = agents.reduce((n, a) => n + (a.stats?.waiting ?? 0), 0);
+  const readyAgents = agents.filter((a) => (a.stats?.waiting ?? 0) > 0).length;
+  const faces = agents.flatMap((a) => a.preview?.faces ?? []).slice(0, 5);
+  const orbitFaces = agents.flatMap((a) => a.preview?.faces ?? []).slice(5, 10).concat(agents.flatMap((a) => a.preview?.faces ?? [])).slice(0, 5);
+  const hour = new Date().getHours();
+  const greet = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const today = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  const projectCount = stats?.projects.total ?? 0;
   const isNew = !!recent && !recent.searches.length && !recent.projects.length;
   const [guideHidden, setGuideHidden] = useState(() => typeof window !== "undefined" && localStorage.getItem("oslr_guide_hidden") === "1");
 
   return (
     <AppLayout>
-      <div className="space-y-6">
-        <div className="py-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="space-y-8">
+        <div className="rise flex flex-wrap items-end justify-between gap-4 pt-4">
           <div>
-            <h1 className="text-3xl font-bold font-display text-foreground">
-              {isNew ? <>Welcome to Oslr, {firstName}</> : <>Welcome back, {firstName}</>}
-            </h1>
-            <p className="text-base text-foreground/80 mt-1">
-              {isNew ? "Let's find your first clinician. It takes about a minute." : "Your clinical sourcing at a glance"}
-            </p>
+            <p className="text-[14px] text-muted-foreground">{today}</p>
+            <h1 className="mt-1 font-display text-4xl font-bold tracking-tight text-foreground">{isNew ? <>Welcome to Oslr, {firstName}.</> : <>{greet}, {firstName}.</>}</h1>
           </div>
-          <Button asChild size="lg">
-            <Link to="/search">
-              <Search className="h-4 w-4 mr-2" /> {isNew ? "Start your first search" : "Find clinicians"}
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to="/settings?tab=billing" className="press inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-[13px] text-muted-foreground tabular-nums hover:text-foreground">
+              <Zap className="h-3.5 w-3.5" />{credits === null ? "-" : credits.toLocaleString()} credits
             </Link>
-          </Button>
+            {waiting > 0 && (
+              <Link to="/agents" className="press tint-mint inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[14px] font-semibold tabular-nums">
+                <span className="agent-spark h-2 w-2 rounded-full bg-current" />{waiting} clinicians to review <ArrowRight className="h-4 w-4" />
+              </Link>
+            )}
+          </div>
         </div>
+
+        <div className="grid grid-cols-1 gap-4 [&>*]:min-w-0 lg:grid-cols-3">
+          <div className="hero-panel rise flex flex-col gap-5 rounded-3xl p-6" style={{ ["--i" as string]: 1 }}>
+            <TileHead icon={Search} title="Talent Search" sub="Doctors, nurses and allied health" to="/search" />
+            <div className="flex flex-wrap gap-2">
+              {STARTER_PROMPTS.slice(0, 3).map((p) => (
+                <Link key={p} to={`/search?q=${encodeURIComponent(p)}`} className="press hero-glass rounded-full px-3 py-1 text-[12px] hover:bg-background/10">{p}</Link>
+              ))}
+            </div>
+            <form className="hero-glass mt-auto flex items-center gap-2 rounded-xl px-3" onSubmit={(e) => { e.preventDefault(); navigate(q.trim() ? `/search?q=${encodeURIComponent(q.trim())}` : "/search"); }}>
+              <Search className="hero-muted h-4 w-4 shrink-0" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Describe the clinician you want…" aria-label="Search clinicians"
+                className="h-11 min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-[hsl(var(--hero-foreground)/0.5)]" />
+              <button type="submit" aria-label="Search" className="press"><ArrowRight className="h-4 w-4" /></button>
+            </form>
+          </div>
+
+          <div className="hero-panel rise flex flex-col gap-5 rounded-3xl p-6" style={{ ["--i" as string]: 2 }}>
+            <TileHead icon={Bot} title="Agents" sub="New clinicians every morning" to="/agents" />
+            <FaceStack faces={faces} extra={Math.max(0, waiting - faces.length)} size="h-10 w-10" ring="hero-ring" />
+            <Link to="/agents" className="press hero-glass mt-auto flex items-center justify-between gap-2 rounded-xl px-4 py-3 text-[14px]">
+              <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-primary" />
+                {agentsOn ? (waiting > 0 ? `${waiting} people to review across ${readyAgents} ${readyAgents === 1 ? "agent" : "agents"}` : "Start an agent for any role") : "Meet Agents"}
+              </span><ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+
+          <div className="hero-panel rise flex flex-col gap-5 rounded-3xl p-6" style={{ ["--i" as string]: 3 }}>
+            <TileHead icon={FolderKanban} title="Projects" sub="Every role and who you saved" to="/projects" />
+            <div className="relative mx-auto h-24 w-44">
+              <div className="absolute inset-0 rounded-full border border-[hsl(var(--hero-foreground)/0.15)]" />
+              <div className="absolute inset-5 rounded-full border border-[hsl(var(--hero-foreground)/0.1)]" />
+              <span className="agent-spark absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary shadow-[0_0_24px_hsl(var(--primary))]" />
+              {orbitFaces.map((f, i) => {
+                const ang = (i / Math.max(1, orbitFaces.length)) * Math.PI * 2 - Math.PI / 2;
+                return <img key={i} src={f.pic} alt="" className="hero-ring absolute h-8 w-8 rounded-full object-cover" style={{ left: `calc(50% + ${Math.cos(ang) * 76}px - 16px)`, top: `calc(50% + ${Math.sin(ang) * 40}px - 16px)` }} />;
+              })}
+            </div>
+            <Link to="/projects" className="press hero-glass mt-auto flex items-center justify-between gap-2 rounded-xl px-4 py-3 text-[14px]">
+              <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-primary" />{projectCount > 0 ? `Open your ${projectCount} ${projectCount === 1 ? "project" : "projects"}` : "Create your first project"}</span><ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </div>
+
+        <ActiveAgentsStrip />
 
         {(isNew || !guideHidden) && (
           <div className="relative">
@@ -107,29 +174,8 @@ export default function Dashboard() {
         )}
         {showBanner && <SuccessBanner />}
 
-        <div className="grid grid-cols-1 gap-4 [&>*]:min-w-0 md:grid-cols-2 lg:grid-cols-4">
-          {kpis.map((k) => (
-            <Link key={k.title} to={k.to}>
-              <Card className="h-full hover:-translate-y-0.5 hover:shadow-md transition-all duration-200">
-                <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-sm font-medium text-foreground/80">{k.title}</CardTitle>
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/20 text-foreground">
-                    <k.icon className="h-4 w-4" />
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-4xl font-semibold font-display text-foreground">{k.value}</div>
-                  <p className="text-sm text-muted-foreground mt-1">{k.sub}</p>
-                </CardContent>
-              </Card>
-            </Link>
-          ))}
-        </div>
-
-        <ActiveAgentsStrip />
-
         <div className="grid grid-cols-1 gap-4 [&>*]:min-w-0 md:grid-cols-2">
-          <Card>
+          <Card className="rise rounded-2xl border-border/60 shadow-none">
             <CardHeader>
               <CardTitle className="text-xl font-semibold font-display text-foreground">Recent Searches</CardTitle>
             </CardHeader>
@@ -165,7 +211,7 @@ export default function Dashboard() {
               )}
             </CardContent>
           </Card>
-          <Card>
+          <Card className="rise rounded-2xl border-border/60 shadow-none">
             <CardHeader>
               <CardTitle className="text-xl font-semibold font-display text-foreground">Your Projects</CardTitle>
             </CardHeader>

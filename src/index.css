@@ -359,3 +359,47 @@ body:has(.oslr-public-loading) {
 @keyframes agent-spark { 0%,100% { opacity: .55; transform: scale(.92); } 50% { opacity: 1; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .agent-enter { animation: agent-fade 200ms ease both; } .agent-spark { animation: none; } }
 @keyframes agent-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* Premium dashboard + agents surfaces */
+:root {
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --hero-from: 168 45% 14%; --hero-to: 200 40% 9%;
+  --hero-foreground: 160 30% 96%;
+  --tint-mint: 158 52% 92%; --tint-teal: 178 45% 90%; --tint-sky: 199 85% 92%; --tint-amber: 38 92% 90%;
+  --ink-mint: 162 50% 30%; --ink-teal: 178 55% 26%; --ink-sky: 202 70% 34%; --ink-amber: 30 80% 34%;
+}
+.dark {
+  --hero-from: 166 40% 13%; --hero-to: 205 40% 7%;
+  --tint-mint: 160 30% 16%; --tint-teal: 178 30% 15%; --tint-sky: 200 35% 16%; --tint-amber: 35 35% 15%;
+  --ink-mint: 156 55% 72%; --ink-teal: 176 50% 70%; --ink-sky: 199 80% 76%; --ink-amber: 38 90% 72%;
+}
+.hero-panel { position: relative; isolation: isolate; overflow: hidden; color: hsl(var(--hero-foreground));
+  background: linear-gradient(135deg, hsl(var(--hero-from)), hsl(var(--hero-to)));
+  box-shadow: 0 24px 60px -30px hsl(var(--mint) / 0.55); }
+.hero-panel::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(70% 90% at 100% 0%, hsl(var(--mint) / 0.28), transparent 65%),
+              radial-gradient(50% 70% at 0% 100%, hsl(var(--sky) / 0.14), transparent 70%); }
+.hero-glass { background: hsl(var(--hero-foreground) / 0.06); border: 1px solid hsl(var(--hero-foreground) / 0.12); backdrop-filter: blur(12px); }
+.hero-muted { color: hsl(var(--hero-foreground) / 0.68); }
+.hero-ring { box-shadow: 0 0 0 2px hsl(var(--hero-to)); }
+.tint-mint { background: hsl(var(--tint-mint)); color: hsl(var(--ink-mint)); }
+.tint-teal { background: hsl(var(--tint-teal)); color: hsl(var(--ink-teal)); }
+.tint-sky { background: hsl(var(--tint-sky)); color: hsl(var(--ink-sky)); }
+.tint-amber { background: hsl(var(--tint-amber)); color: hsl(var(--ink-amber)); }
+
+/* Motion: quick staggered rise on first load, press feedback, pointer-only hover lift */
+.rise { animation: rise-in 240ms var(--ease-out-strong) both; animation-delay: calc(var(--i, 0) * 40ms); }
+@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.press { transition: transform 160ms var(--ease-out-strong), box-shadow 200ms ease, border-color 200ms ease; }
+.press:active { transform: scale(0.98); }
+@media (hover: hover) and (pointer: fine) {
+  .lift:hover { transform: translateY(-2px); box-shadow: 0 18px 40px -24px hsl(var(--mint) / 0.6); border-color: hsl(var(--primary) / 0.45); }
+  .lift:active { transform: scale(0.98); }
+}
+.bar-fill { transform-origin: left; animation: bar-grow 600ms var(--ease-out-strong) both; animation-delay: 120ms; }
+@keyframes bar-grow { from { transform: scaleX(0.02); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .rise { animation: agent-fade 200ms ease both; }
+  .bar-fill { animation: none; }
+  .press:active, .lift:hover, .lift:active { transform: none; }
+}
