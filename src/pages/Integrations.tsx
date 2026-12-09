@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
+import { PageHero } from "@/components/layout/PageHero";
+import { Plug } from "lucide-react";
 import { SheetsLogo, SlackLogo, ExcelLogo } from "@/components/agents/AgentConnections";
 
 type Sys = { slug: string; name: string; line: string; logo: string; soon?: boolean };
@@ -85,7 +87,7 @@ export function IntegrationsPanel() {
   const Card = ({ s }: { s: Sys }) => {
     const c = byProvider.get(s.slug);
     return (
-      <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
+      <div className="press lift flex flex-col gap-4 rounded-2xl border border-border/60 bg-card p-5">
         <div className="flex items-center gap-3">
           <img src={s.logo} alt="" width={40} height={40} className="h-10 w-10 rounded-lg bg-white object-contain p-1" />
           <div className="min-w-0">
@@ -135,6 +137,14 @@ export function IntegrationsPanel() {
 
   return (
     <div className="space-y-10">
+      <PageHero
+        eyebrow="Your connected systems"
+        icon={<Plug className="h-3.5 w-3.5" />}
+        value={st ? st.connections.length : "–"}
+        caption={`${st?.connections.length === 1 ? "system" : "systems"} connected · send clinicians where your team works`}
+        action={<div className="flex items-center gap-2">{[...ATS.slice(0, 3), ...CRM.slice(0, 3)].map((s) => <img key={s.slug} src={s.logo} alt="" className="h-9 w-9 rounded-lg bg-white object-contain p-1.5" />)}</div>}
+        stats={[["ATS systems", ATS.length], ["CRM systems", CRM.length], ["Live exports", 3], ["Plan access", st ? (st.allowed ? "Included" : "Enterprise") : "–"]]}
+      />
       <div className="relative">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search integrations" className="pl-9" />
@@ -179,8 +189,8 @@ export default function Integrations() {
     <AppLayout>
       <div className="mx-auto max-w-5xl space-y-6">
         <div>
-          <h1 className="font-display text-2xl font-bold text-foreground">Integrations</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Connect the systems your team already works in</p>
+          <h1 className="font-display text-4xl font-bold tracking-tight text-foreground">Integrations</h1>
+          <p className="mt-1 text-[15px] text-muted-foreground">Connect the systems your team already works in</p>
         </div>
         <IntegrationsPanel />
       </div>

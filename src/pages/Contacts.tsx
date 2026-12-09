@@ -41,6 +41,18 @@ import { ExportMenu } from "@/components/ExportMenu";
 import type { AnyCandidate } from "@/lib/candidate-export-adapter";
 import { STATUS_CONFIG, type CandidateStatus } from "@/types/project";
 import { toast } from "sonner";
+import { PageHero } from "@/components/layout/PageHero";
+import { OrgLogo, PersonAvatar, faviconUrl } from "@/components/search/Avatars";
+import { FaceStack } from "@/components/agents/AgentTile";
+
+function rawStr(c: { raw_data: unknown }, ...keys: string[]): string | null {
+  const r = (c.raw_data ?? {}) as Record<string, unknown>;
+  for (const k of keys) if (typeof r[k] === "string" && r[k]) return r[k] as string;
+  return null;
+}
+const picOf = (c: { raw_data: unknown }) => rawStr(c, "profile_pic_url", "profile_picture_url", "profile_picture_permalink");
+const logoOf = (c: { raw_data: unknown }) => rawStr(c, "company_logo_url", "job_company_logo_url");
+const domainOf = (c: { raw_data: unknown }) => rawStr(c, "company_domain", "job_company_website");
 
 const PAGE_SIZE = 50;
 
@@ -248,20 +260,26 @@ export default function Contacts() {
   return (
     <AppLayout>
       <div className="space-y-4 pb-20">
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold font-display tracking-[-0.02em] text-foreground">
-              All Contacts <span className="font-normal text-ui-text-tertiary">({contacts.length.toLocaleString()})</span>
-            </h1>
-            <p className="mt-1 text-xs text-ui-text-tertiary">Select people to export only them, or export the current filtered list.</p>
-          </div>
-          <ExportMenu
-            getCandidates={() => (selectedCount > 0 ? selectedRows : filtered) as unknown as AnyCandidate[]}
-            label={selectedCount > 0 ? `Export (${selectedCount})` : "Export"}
-            scopeLabel={selectedCount > 0 ? `${selectedCount} selected` : `${filtered.length} matching contacts`}
-          />
-        </div>
+        {(() => {
+          const faces = contacts.map((c) => ({ name: c.full_name, pic: picOf(c) ?? "" })).filter((f) => f.pic).slice(0, 6);
+          return (
+            <PageHero
+              eyebrow="Contacts"
+              icon={<Users className="h-3.5 w-3.5" />}
+              value={contacts.length.toLocaleString()}
+              caption="clinicians saved across your projects"
+              action={<>
+                {faces.length > 0 && <FaceStack faces={faces} extra={Math.max(0, contacts.length - faces.length)} size="h-9 w-9" ring="hero-ring" />}
+                <ExportMenu
+                  getCandidates={() => (selectedCount > 0 ? selectedRows : filtered) as unknown as AnyCandidate[]}
+                  label={selectedCount > 0 ? `Export (${selectedCount})` : "Export"}
+                  scopeLabel={selectedCount > 0 ? `${selectedCount} selected` : `${filtered.length} matching contacts`}
+                />
+              </>}
+              stats={[["With email", contacts.filter((c) => c.email).length], ["With phone", contacts.filter((c) => c.phone).length], ["Projects", new Set(contacts.map((c) => c.project_id)).size], ["Added this week", contacts.filter((c) => Date.now() - new Date(c.created_at).getTime() < 7 * 864e5).length]]}
+            />
+          );
+        })()}
 
         {/* Toolbar */}
         <div className="flex items-center gap-2 flex-wrap">
@@ -344,7 +362,7 @@ export default function Contacts() {
             </CardContent>
           </Card>
         ) : (
-          <Card>
+          <Card className="overflow-hidden rounded-2xl border-border/60 shadow-[0_12px_30px_-24px_hsl(var(--mint)/0.5)]">
             <CardContent className="p-0">
               <div className="hidden md:block">
                 <Table className="w-full table-fixed">
@@ -358,9 +376,9 @@ export default function Contacts() {
                           className={someChecked && !allChecked ? "data-[state=unchecked]:bg-primary/30" : ""}
                         />
                       </TableHead>
-                      <TableHead className="w-[18%] font-medium">Full Name</TableHead>
+                      <TableHead className="w-[22%] font-medium">Full Name</TableHead>
                       <TableHead className="w-16 font-medium">Profiles</TableHead>
-                      <TableHead className="w-[21%] font-medium">Project</TableHead>
+                      <TableHead className="w-[17%] font-medium">Project</TableHead>
                       <TableHead className="hidden w-28 font-medium xl:table-cell">Tags</TableHead>
                       <TableHead className="w-[22%] font-medium">Current Role</TableHead>
                       <TableHead className="w-[22%] font-medium">Organization</TableHead>
@@ -387,6 +405,9 @@ export default function Contacts() {
                             />
                           </TableCell>
                           <TableCell className="whitespace-normal break-words pt-3.5 text-sm font-medium leading-5">
+                            <div className="flex items-start gap-2.5">
+                            <PersonAvatar name={c.full_name} src={picOf(c)} className="h-9 w-9 ring-1 ring-border" />
+                            <div className="min-w-0">
                             <span className="text-foreground transition hover:text-mint-ink">
                               {c.full_name}
                             </span>
@@ -394,6 +415,8 @@ export default function Contacts() {
                               <span className={`inline-flex items-center rounded-full px-1.5 py-0 text-[9px] ${badge.color}`}>
                                 {badge.label}
                               </span>
+                            </div>
+                            </div>
                             </div>
                           </TableCell>
                           <TableCell onClick={(e) => e.stopPropagation()}>
@@ -404,7 +427,7 @@ export default function Contacts() {
                               <Badge
                                 variant="outline"
                                 title={c.projects.name}
-                                className="h-auto max-w-full cursor-pointer whitespace-normal break-words px-2 py-1 text-left text-[11px] font-normal leading-4 hover:bg-secondary"
+                                className="block h-auto max-w-full cursor-pointer truncate rounded-md px-2 py-1 text-left text-[11px] font-normal leading-4 hover:bg-secondary"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   navigate(`/projects/${c.project_id}`);
@@ -438,7 +461,12 @@ export default function Contacts() {
                             {c.title ?? "-"}
                           </TableCell>
                           <TableCell title={c.current_employer ?? undefined} className="whitespace-normal break-words text-[13px] leading-5 text-foreground/80">
-                            {c.current_employer ?? "-"}
+                            {c.current_employer ? (
+                              <span className="flex items-start gap-2">
+                                <OrgLogo name={c.current_employer} src={logoOf(c)} fallbackSrc={faviconUrl(domainOf(c))} className="mt-0.5 h-6 w-6" textClassName="text-[9px]" />
+                                <span>{c.current_employer}</span>
+                              </span>
+                            ) : "-"}
                           </TableCell>
                           <TableCell title={c.location ?? undefined} className="hidden whitespace-normal break-words text-[13px] leading-5 text-muted-foreground 2xl:table-cell">
                             {c.location ?? "-"}

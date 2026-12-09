@@ -15,6 +15,8 @@ import { useCompany } from "@/hooks/useCompany";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { cn } from "@/lib/utils";
+import { PageHero } from "@/components/layout/PageHero";
+import { ArrowUpRight } from "lucide-react";
 
 function initials(name?: string | null) {
   return (name ?? "?").split(/\s+/).map((s) => s[0]).slice(0, 2).join("").toUpperCase();
@@ -140,12 +142,18 @@ export default function Projects() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Metric label="Projects" value={projects.length} />
-          <Metric label="Candidates saved" value={totals.candidates} />
-          <Metric label="Searches run" value={totals.searches} />
-          <Metric label="Agents working" value={totals.liveAgents} />
-        </div>
+        <PageHero
+          eyebrow="Your hiring"
+          icon={<FolderKanban className="h-3.5 w-3.5" />}
+          value={projects.length.toLocaleString()}
+          caption={`${projects.length === 1 ? "project" : "projects"} · ${totals.candidates.toLocaleString()} clinicians saved`}
+          action={rows[0] ? (
+            <Button variant="secondary" className="press h-11 rounded-full px-5" onClick={() => navigate(`/projects/${rows[0].p.id}`)}>
+              Continue {rows[0].p.name.length > 40 ? rows[0].p.name.slice(0, 40) + "…" : rows[0].p.name}<ArrowUpRight className="ml-1 h-4 w-4" />
+            </Button>
+          ) : undefined}
+          stats={[["Candidates saved", totals.candidates.toLocaleString()], ["Searches run", totals.searches.toLocaleString()], ["Agents working", totals.liveAgents], ["Contacted", Object.values(stats).reduce((n, x) => n + (x.contacted ?? 0), 0)]]}
+        />
 
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-[240px] flex-1 max-w-md">
@@ -173,7 +181,7 @@ export default function Projects() {
             <Button size="sm" className="mt-4" onClick={() => navigate("/search")}>Start a search</Button>
           </div>
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-border/60 bg-card/60 backdrop-blur-sm">
+          <div className="overflow-hidden rounded-2xl border border-border/60 bg-card/70 shadow-[0_12px_30px_-24px_hsl(var(--mint)/0.5)] backdrop-blur-sm">
             <div className="hidden grid-cols-[minmax(0,2.4fr)_minmax(0,1.3fr)_repeat(3,92px)_72px_40px] items-center gap-3 border-b border-border/60 px-5 py-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground md:grid">
               <span>Project</span><span>Agent</span>
               <span className="text-center">Saved</span><span className="text-center">Contacted</span><span className="text-center">Interested</span>
@@ -189,7 +197,7 @@ export default function Projects() {
                   tabIndex={0}
                   onClick={() => navigate(`/projects/${p.id}`)}
                   onKeyDown={(e) => e.key === "Enter" && navigate(`/projects/${p.id}`)}
-                  className="group grid cursor-pointer grid-cols-1 gap-2 border-b border-border/40 px-5 py-4 transition-colors duration-150 last:border-b-0 hover:bg-mint/[0.04] active:bg-mint/[0.07] md:grid-cols-[minmax(0,2.4fr)_minmax(0,1.3fr)_repeat(3,92px)_72px_40px] md:items-center md:gap-3"
+                  className="rise group grid cursor-pointer grid-cols-1 gap-2 border-b border-border/40 px-5 py-3.5 transition-colors duration-150 last:border-b-0 hover:bg-mint/[0.04] active:bg-mint/[0.07] md:grid-cols-[minmax(0,2.4fr)_minmax(0,1.3fr)_repeat(3,92px)_72px_40px] md:items-center md:gap-3"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-mint/10 text-mint-ink">
@@ -205,7 +213,7 @@ export default function Projects() {
                   <div className="text-sm">
                     {s?.agentStatus ? (
                       <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium", live ? "bg-mint/12 text-mint-ink" : "bg-muted text-muted-foreground")}>
-                        <span className={cn("h-1.5 w-1.5 rounded-full", live ? "bg-mint" : "bg-muted-foreground/50")} />
+                        <span className={cn("h-1.5 w-1.5 rounded-full", live ? "animate-pulse bg-mint" : "bg-muted-foreground/50")} />
                         {AGENT_LABEL[s.agentStatus] ?? s.agentStatus}
                       </span>
                     ) : <span className="text-muted-foreground/50">None</span>}
