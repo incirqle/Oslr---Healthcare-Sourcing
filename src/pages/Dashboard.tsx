@@ -34,10 +34,10 @@ function timeAgo(iso: string) {
 function TileHead({ icon: Icon, title, sub, to }: { icon: typeof Search; title: string; sub: string; to: string }) {
   return (
     <Link to={to} className="group flex items-start gap-3">
-      <span className="hero-glass flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"><Icon className="h-5 w-5" /></span>
+      <span className="hero-glass flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"><Icon className="h-4 w-4" /></span>
       <span className="min-w-0 flex-1">
-        <span className="block font-display text-[18px] font-semibold tracking-tight">{title}</span>
-        <span className="hero-muted block text-[13px]">{sub}</span>
+        <span className="block font-display text-[15px] font-semibold tracking-tight">{title}</span>
+        <span className="hero-muted block truncate text-[12px]">{sub}</span>
       </span>
       <ArrowUpRight className="hero-muted h-4 w-4 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
     </Link>
@@ -86,7 +86,6 @@ export default function Dashboard() {
   const waiting = agents.reduce((n, a) => n + (a.stats?.waiting ?? 0), 0);
   const readyAgents = agents.filter((a) => (a.stats?.waiting ?? 0) > 0).length;
   const faces = agents.flatMap((a) => a.preview?.faces ?? []).slice(0, 5);
-  const orbitFaces = agents.flatMap((a) => a.preview?.faces ?? []).slice(5, 10).concat(agents.flatMap((a) => a.preview?.faces ?? [])).slice(0, 5);
   const hour = new Date().getHours();
   const greet = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const today = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
@@ -96,11 +95,11 @@ export default function Dashboard() {
 
   return (
     <AppLayout>
-      <div className="space-y-8">
-        <div className="rise flex flex-wrap items-end justify-between gap-4 pt-4">
+      <div className="space-y-6">
+        <div className="rise flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-[14px] text-muted-foreground">{today}</p>
-            <h1 className="mt-1 font-display text-4xl font-bold tracking-tight text-foreground">{isNew ? <>Welcome to Oslr, {firstName}.</> : <>{greet}, {firstName}.</>}</h1>
+            <h1 className="mt-0.5 font-display text-3xl font-bold tracking-tight text-foreground">{isNew ? <>Welcome to Oslr, {firstName}.</> : <>{greet}, {firstName}.</>}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link to="/settings?tab=billing" className="press inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-[13px] text-muted-foreground tabular-nums hover:text-foreground">
@@ -114,65 +113,48 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 [&>*]:min-w-0 lg:grid-cols-3">
-          <div className="hero-panel rise flex flex-col gap-5 rounded-3xl p-6" style={{ ["--i" as string]: 1 }}>
+        {isNew && <FirstRunGuide />}
+        <div className="grid grid-cols-1 gap-3 [&>*]:min-w-0 lg:grid-cols-3">
+          <div className="hero-panel rise flex flex-col gap-3 rounded-2xl p-4" style={{ ["--i" as string]: 1 }}>
             <TileHead icon={Search} title="Talent Search" sub="Doctors, nurses and allied health" to="/search" />
-            <div className="flex flex-wrap gap-2">
-              {STARTER_PROMPTS.slice(0, 3).map((p) => (
-                <Link key={p} to={`/search?q=${encodeURIComponent(p)}`} className="press hero-glass rounded-full px-3 py-1 text-[12px] hover:bg-background/10">{p}</Link>
-              ))}
-            </div>
-            <form className="hero-glass mt-auto flex items-center gap-2 rounded-xl px-3" onSubmit={(e) => { e.preventDefault(); navigate(q.trim() ? `/search?q=${encodeURIComponent(q.trim())}` : "/search"); }}>
+            <form className="hero-glass flex items-center gap-2 rounded-lg px-3" onSubmit={(e) => { e.preventDefault(); navigate(q.trim() ? `/search?q=${encodeURIComponent(q.trim())}` : "/search"); }}>
               <Search className="hero-muted h-4 w-4 shrink-0" />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Describe the clinician you want…" aria-label="Search clinicians"
-                className="h-11 min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-[hsl(var(--hero-foreground)/0.5)]" />
+                className="h-9 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-[hsl(var(--hero-foreground)/0.5)]" />
               <button type="submit" aria-label="Search" className="press"><ArrowRight className="h-4 w-4" /></button>
             </form>
           </div>
-
-          <div className="hero-panel rise flex flex-col gap-5 rounded-3xl p-6" style={{ ["--i" as string]: 2 }}>
+          <div className="hero-panel rise flex flex-col gap-3 rounded-2xl p-4" style={{ ["--i" as string]: 2 }}>
             <TileHead icon={Bot} title="Agents" sub="New clinicians every morning" to="/agents" />
-            <FaceStack faces={faces} extra={Math.max(0, waiting - faces.length)} size="h-10 w-10" ring="hero-ring" />
-            <Link to="/agents" className="press hero-glass mt-auto flex items-center justify-between gap-2 rounded-xl px-4 py-3 text-[14px]">
-              <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-primary" />
-                {agentsOn ? (waiting > 0 ? `${waiting} people to review across ${readyAgents} ${readyAgents === 1 ? "agent" : "agents"}` : "Start an agent for any role") : "Meet Agents"}
-              </span><ArrowRight className="h-4 w-4" />
+            <Link to="/agents" className="press hero-glass flex h-9 items-center justify-between gap-2 rounded-lg px-3 text-[13px]">
+              <span className="flex min-w-0 items-center gap-2">
+                <FaceStack faces={faces.slice(0, 4)} size="h-6 w-6" ring="hero-ring" />
+                <span className="truncate">{agentsOn ? (waiting > 0 ? `${waiting} people to review` : "Start an agent for any role") : "Meet Agents"}</span>
+              </span><ArrowRight className="h-4 w-4 shrink-0" />
             </Link>
           </div>
-
-          <div className="hero-panel rise flex flex-col gap-5 rounded-3xl p-6" style={{ ["--i" as string]: 3 }}>
-            <TileHead icon={FolderKanban} title="Projects" sub="Every role and who you saved" to="/projects" />
-            <div className="relative mx-auto h-24 w-44">
-              <div className="absolute inset-0 rounded-full border border-[hsl(var(--hero-foreground)/0.15)]" />
-              <div className="absolute inset-5 rounded-full border border-[hsl(var(--hero-foreground)/0.1)]" />
-              <span className="agent-spark absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary shadow-[0_0_24px_hsl(var(--primary))]" />
-              {orbitFaces.map((f, i) => {
-                const ang = (i / Math.max(1, orbitFaces.length)) * Math.PI * 2 - Math.PI / 2;
-                return <img key={i} src={f.pic} alt="" className="hero-ring absolute h-8 w-8 rounded-full object-cover" style={{ left: `calc(50% + ${Math.cos(ang) * 76}px - 16px)`, top: `calc(50% + ${Math.sin(ang) * 40}px - 16px)` }} />;
-              })}
-            </div>
-            <Link to="/projects" className="press hero-glass mt-auto flex items-center justify-between gap-2 rounded-xl px-4 py-3 text-[14px]">
+          <div className="hero-panel rise flex flex-col gap-3 rounded-2xl p-4" style={{ ["--i" as string]: 3 }}>
+            <TileHead icon={FolderKanban} title="Projects" sub={recent?.projects[0] ? `Latest: ${recent.projects[0].name}` : "Every role and who you saved"} to="/projects" />
+            <Link to="/projects" className="press hero-glass flex h-9 items-center justify-between gap-2 rounded-lg px-3 text-[13px]">
               <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-primary" />{projectCount > 0 ? `Open your ${projectCount} ${projectCount === 1 ? "project" : "projects"}` : "Create your first project"}</span><ArrowRight className="h-4 w-4" />
             </Link>
           </div>
         </div>
 
         <ActiveAgentsStrip />
+        {showBanner && <SuccessBanner />}
 
-        {(isNew || !guideHidden) && (
+        {!isNew && !guideHidden && (
           <div className="relative">
-            {!isNew && (
-              <Button variant="ghost" size="sm"
-                onClick={() => { localStorage.setItem("oslr_guide_hidden", "1"); setGuideHidden(true); }}
-                className="absolute right-0 top-0 z-10 text-foreground hover:bg-primary/15"
-              >
-                Hide guide
-              </Button>
-            )}
+            <Button variant="ghost" size="sm"
+              onClick={() => { localStorage.setItem("oslr_guide_hidden", "1"); setGuideHidden(true); }}
+              className="absolute right-0 top-0 z-10 text-foreground hover:bg-primary/15"
+            >
+              Hide guide
+            </Button>
             <FirstRunGuide />
           </div>
         )}
-        {showBanner && <SuccessBanner />}
 
         <div className="grid grid-cols-1 gap-4 [&>*]:min-w-0 md:grid-cols-2">
           <Card className="rise rounded-2xl border-border/60 shadow-none">

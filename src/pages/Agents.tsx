@@ -57,11 +57,11 @@ export default function Agents() {
             <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
           ) : agents.length > 0 ? (
             <>
-            <div className="hero-panel rise grid gap-6 rounded-3xl p-6 sm:p-8 lg:grid-cols-[1.4fr_1fr]">
-              <div className="flex flex-col justify-between gap-6">
+            <div className="hero-panel rise grid gap-4 rounded-2xl p-5 sm:p-6 lg:grid-cols-[1.4fr_1fr]">
+              <div className="flex flex-col justify-between gap-4">
                 <p className="hero-muted flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.14em]"><Bot className="h-3.5 w-3.5" />Waiting for you</p>
                 <div className="flex flex-wrap items-baseline gap-3">
-                  <span className="font-display text-7xl font-bold leading-none tracking-tight tabular-nums">{waitingN}</span>
+                  <span className="font-display text-5xl font-bold leading-none tracking-tight tabular-nums">{waitingN}</span>
                   <span className="hero-muted text-[16px]">people across {counts.ready} {counts.ready === 1 ? "agent" : "agents"}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-4">
@@ -74,9 +74,9 @@ export default function Agents() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 {[["Saved so far", saved], ["Working", counts.working], ["Needs you", counts.needs], ["Done or paused", counts.done]].map(([l, v], i) => (
-                  <div key={l as string} className="hero-glass rise rounded-2xl p-4" style={{ ["--i" as string]: i + 1 }}>
+                  <div key={l as string} className="hero-glass rise rounded-xl px-4 py-3" style={{ ["--i" as string]: i + 1 }}>
                     <p className="hero-muted text-[12px]">{l}</p>
-                    <p className="mt-1 font-display text-3xl font-bold tabular-nums">{v}</p>
+                    <p className="mt-0.5 font-display text-2xl font-bold tabular-nums">{v}</p>
                   </div>
                 ))}
               </div>

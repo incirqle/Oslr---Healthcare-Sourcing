@@ -48,7 +48,7 @@ export function AgentTile({ agent, index = 0 }: { agent: AgentRow; index?: numbe
       to={`/agents/${agent.id}`}
       style={{ ["--i" as string]: index }}
       className={cn(
-        "rise press lift group flex h-full min-w-0 flex-col rounded-2xl border bg-card p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "rise press lift group flex h-full min-w-0 flex-col rounded-2xl border bg-card p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         phase === "ready" ? "border-primary/40 agent-glow" : "border-border/70",
       )}
     >
@@ -58,7 +58,7 @@ export function AgentTile({ agent, index = 0 }: { agent: AgentRow; index?: numbe
         </span>
         <ArrowUpRight className="h-4 w-4 text-muted-foreground transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
       </div>
-      <p className="mt-3 truncate font-display text-[17px] font-semibold tracking-tight">{agent.name}</p>
+      <p className="mt-2 truncate font-display text-[16px] font-semibold tracking-tight">{agent.name}</p>
       {logos.length > 0 && (
         <div className="mt-2 flex gap-1.5">
           {logos.map((l) => (
@@ -67,15 +67,15 @@ export function AgentTile({ agent, index = 0 }: { agent: AgentRow; index?: numbe
         </div>
       )}
       <p className="mt-2 line-clamp-2 text-[13px] leading-snug text-muted-foreground">{agent.brief}</p>
-      <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+      <div className="mt-auto flex items-end justify-between gap-3 pt-3">
         <div>
-          <p className={cn("font-display text-4xl font-bold leading-none tracking-tight tabular-nums", phase === "ready" && "text-[hsl(var(--ink-mint))]")}>{n}</p>
-          <p className="mt-1 text-[12px] text-muted-foreground">{phase === "ready" ? "people to review" : phase === "needs" ? agent.pause_reason ?? "saved so far" : "saved so far"}</p>
+          <p className={cn("font-display text-3xl font-bold leading-none tracking-tight tabular-nums", phase === "ready" && "text-[hsl(var(--ink-mint))]")}>{n}</p>
+          <p className="mt-1 whitespace-nowrap text-[12px] text-muted-foreground">{phase === "ready" ? "people to review" : phase === "needs" ? agent.pause_reason ?? "saved so far" : "saved so far"}</p>
         </div>
         <FaceStack faces={faces} extra={Math.max(0, total - faces.length)} />
       </div>
       {agent.goal ? (
-        <div className="mt-4 flex items-center gap-3">
+        <div className="mt-3 flex items-center gap-3">
           <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
             <div className="bar-fill h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
           </div>
@@ -89,7 +89,7 @@ export function AgentTile({ agent, index = 0 }: { agent: AgentRow; index?: numbe
 export function NewAgentTile({ onClick, index = 0 }: { onClick: () => void; index?: number }) {
   return (
     <button type="button" onClick={onClick} style={{ ["--i" as string]: index }}
-      className="rise press lift flex h-full min-h-[220px] flex-col items-start rounded-2xl border border-dashed border-border p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      className="rise press lift flex h-full min-h-[160px] flex-col items-start rounded-2xl border border-dashed border-border p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground"><Plus className="h-5 w-5" /></span>
       <p className="mt-4 font-display text-[17px] font-semibold">New agent</p>
       <p className="mt-1 text-[13px] text-muted-foreground">Describe who you want once. New clinicians show up every morning.</p>

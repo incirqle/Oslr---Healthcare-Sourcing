@@ -47,15 +47,15 @@ body:has(.oslr-public-loading) {
 
     --radius: 0.625rem;
 
-    --sidebar-background: 222 47% 11%;
+    --sidebar-background: 0 0% 6%;
     --sidebar-foreground: 213 31% 91%;
     --sidebar-primary: 153 35% 75%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 222 47% 16%;
+    --sidebar-accent: 0 0% 12%;
     --sidebar-accent-foreground: 213 31% 91%;
-    --sidebar-border: 222 30% 18%;
+    --sidebar-border: 0 0% 14%;
     --sidebar-ring: 153 35% 75%;
-    --sidebar-muted: 222 20% 25%;
+    --sidebar-muted: 0 0% 24%;
 
     --success: 152 69% 41%;
     --success-foreground: 0 0% 100%;
@@ -150,15 +150,15 @@ body:has(.oslr-public-loading) {
     --input: 222 30% 18%;
     --ring: 153 35% 75%;
 
-    --sidebar-background: 222 47% 8%;
+    --sidebar-background: 0 0% 6%;
     --sidebar-foreground: 213 31% 91%;
     --sidebar-primary: 153 35% 75%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 222 47% 14%;
+    --sidebar-accent: 0 0% 12%;
     --sidebar-accent-foreground: 213 31% 91%;
-    --sidebar-border: 222 30% 15%;
+    --sidebar-border: 0 0% 14%;
     --sidebar-ring: 153 35% 75%;
-    --sidebar-muted: 222 20% 25%;
+    --sidebar-muted: 0 0% 24%;
 
     --primary-glow: 153 50% 55%;
 
@@ -375,7 +375,7 @@ body:has(.oslr-public-loading) {
 }
 .hero-panel { position: relative; isolation: isolate; overflow: hidden; color: hsl(var(--hero-foreground));
   background: linear-gradient(135deg, hsl(var(--hero-from)), hsl(var(--hero-to)));
-  box-shadow: 0 24px 60px -30px hsl(var(--mint) / 0.55); }
+  box-shadow: 0 12px 30px -22px hsl(var(--mint) / 0.45); }
 .hero-panel::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: radial-gradient(70% 90% at 100% 0%, hsl(var(--mint) / 0.28), transparent 65%),
               radial-gradient(50% 70% at 0% 100%, hsl(var(--sky) / 0.14), transparent 70%); }
