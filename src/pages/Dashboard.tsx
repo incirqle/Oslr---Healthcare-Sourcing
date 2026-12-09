@@ -39,7 +39,7 @@ function TileHead({ icon: Icon, title, sub, to }: { icon: typeof Search; title: 
         <span className="block font-display text-[15px] font-semibold tracking-tight">{title}</span>
         <span className="hero-muted block truncate text-[12px]">{sub}</span>
       </span>
-      <ArrowUpRight className="hero-muted h-4 w-4 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+      <ArrowUpRight className="hero-muted hero-nav-arrow h-4 w-4" />
     </Link>
   );
 }
@@ -102,11 +102,11 @@ export default function Dashboard() {
             <h1 className="mt-0.5 font-display text-3xl font-bold tracking-tight text-foreground">{isNew ? <>Welcome to Oslr, {firstName}.</> : <>{greet}, {firstName}.</>}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Link to="/settings?tab=billing" className="press inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-[13px] text-muted-foreground tabular-nums hover:text-foreground">
+            <Link to="/settings?tab=billing" className="dashboard-capsule press inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-[13px] text-muted-foreground tabular-nums hover:text-foreground">
               <Zap className="h-3.5 w-3.5" />{credits === null ? "-" : credits.toLocaleString()} credits
             </Link>
             {waiting > 0 && (
-              <Link to="/agents" className="press tint-mint inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[14px] font-semibold tabular-nums">
+              <Link to="/agents" className="dashboard-capsule press tint-mint inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[14px] font-semibold tabular-nums">
                 <span className="agent-spark h-2 w-2 rounded-full bg-current" />{waiting} clinicians to review <ArrowRight className="h-4 w-4" />
               </Link>
             )}
@@ -121,7 +121,7 @@ export default function Dashboard() {
               <Search className="hero-muted h-4 w-4 shrink-0" />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Describe the clinician you want…" aria-label="Search clinicians"
                 className="h-9 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-[hsl(var(--hero-foreground)/0.5)]" />
-              <button type="submit" aria-label="Search" className="press"><ArrowRight className="h-4 w-4" /></button>
+              <Button type="submit" variant="ghost" size="icon" aria-label="Search" className="h-7 w-7 shrink-0 text-inherit hover:bg-transparent hover:text-inherit"><ArrowRight className="h-4 w-4" /></Button>
             </form>
           </div>
           <div className="hero-panel rise flex flex-col gap-3 rounded-2xl p-4" style={{ ["--i" as string]: 2 }}>

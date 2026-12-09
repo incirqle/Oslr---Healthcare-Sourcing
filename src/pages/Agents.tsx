@@ -67,7 +67,7 @@ export default function Agents() {
                 <div className="flex flex-wrap items-center gap-4">
                   <FaceStack faces={heroFaces} extra={Math.max(0, waiting - heroFaces.length)} size="h-9 w-9" ring="hero-ring" />
                   {top ? (
-                    <Button asChild variant="secondary" className="press h-11 rounded-full px-5"><Link to={`/agents/${top.id}`}>Review {top.name}<ArrowUpRight className="ml-1 h-4 w-4" /></Link></Button>
+                    <Button asChild variant="secondary" className="hero-action h-11 max-w-full rounded-full px-5"><Link to={`/agents/${top.id}`}><span className="truncate">Review {top.name}</span><ArrowUpRight className="ml-1 h-4 w-4 shrink-0" /></Link></Button>
                   ) : next ? <div className="hero-muted text-[13px]"><AgentCountdown at={next} label="Next overnight search in" /></div>
                     : <p className="hero-muted text-[13px]">Review first matches to start nightly searches.</p>}
                 </div>

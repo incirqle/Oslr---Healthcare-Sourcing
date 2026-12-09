@@ -13,7 +13,7 @@ export function PageHero({ eyebrow, icon, value, caption, action, stats }: {
           <span className="font-display text-5xl font-bold leading-none tracking-tight tabular-nums">{value}</span>
           <span className="hero-muted text-[16px]">{caption}</span>
         </div>
-        {action && <div className="flex flex-wrap items-center gap-4">{action}</div>}
+        {action && <div className="flex flex-wrap items-center gap-4 [&_button]:hero-action [&_a]:hero-action">{action}</div>}
       </div>
       <div className="grid grid-cols-2 gap-3">
         {stats.map(([l, v], i) => (
