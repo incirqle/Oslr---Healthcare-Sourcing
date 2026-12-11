@@ -4,6 +4,8 @@
 
 One white, high-gloss card in the middle of the screen the whole way, same look on every step, with the real Oslr wordmark (the "Oslr" lettering, never the round icon) at the top. Every step has a Back button. Thin progress bar and step counter on the card.
 
+It is the light twin of the sign-up page you sent: same glossy mint pill button with its soft glow, same floating pill switcher, same rounded glass card with a bright top edge, same input style and headline weight with the key word in mint. Going from sign-up into the questions and plans feels like one product, just switching from black to white.
+
 ```text
 1  Hi, Steven.  Let's set Oslr up around how you hire.        [Start]
 2  (only if we don't know their name) What's your name?
@@ -47,7 +49,7 @@ Answers collect as small tags at the top of the card (name, role, organization, 
   - Live sync to Sheets, Excel and Slack: both
   - Prices still come live from billing, nothing hardcoded.
 - Monthly / Yearly switch kept, smaller.
-- Normal-size glossy mint button, "Start with Pro" (or "Start with Starter"), not the full-width bar.
+- The same glossy mint pill button as the sign-up page, normal size, "Start with Pro" (or "Start with Starter"), not the full-width bar.
 - One quiet line under it: searches are free, credits only spend on contact details found.
 - "Have a code?" stays as a small link (PROTRIAL7 and invite codes keep working).
 
