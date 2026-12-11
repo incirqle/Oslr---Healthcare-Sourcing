@@ -6,19 +6,34 @@ import { Button } from "@/components/ui/button";
 import { PaywallChoice, BetaEnded } from "@/components/BetaScreens";
 import { EmbeddedCheckoutDialog } from "@/components/EmbeddedCheckoutDialog";
 import { stripePromise } from "@/lib/stripe";
-import type { PlanSelection } from "@/components/PlanPicker";
+import { DEFAULT_SELECTION, type PlanSelection } from "@/components/PlanPicker";
 import { HiringOnboarding, type OnboardingResult } from "@/components/onboarding/HiringOnboarding";
 import { ONBOARDING_BRIEF_KEY, onboardingDoneKey } from "@/lib/onboarding-discovery";
 
-/** Turn the onboarding pick into a ready project; never blocks reaching plans. */
+const STAGED_KEY = (uid: string) => `oslr_onboarding_staged:${uid}`;
+
+/** Save who they are and turn the picked roles into ready projects; never blocks reaching plans. */
 async function stageProject(userId: string, r: OnboardingResult) {
   localStorage.setItem(ONBOARDING_BRIEF_KEY, JSON.stringify({ role: r.role, location: r.location, organization: r.company?.name ?? r.companyInput }));
   try {
     const { data: prof } = await supabase.from("profiles").select("company_id").eq("user_id", userId).maybeSingle();
-    if (!prof?.company_id) return;
-    await supabase.from("projects").insert({
-      company_id: prof.company_id, created_by: userId, name: r.role.slice(0, 80), role_title: r.role.slice(0, 120), location: r.location,
+    const companyId = prof?.company_id ?? null;
+    await supabase.from("signup_answers").upsert({
+      user_id: userId, company_id: companyId, job_role: r.jobRole || null, hiring_for: r.hiringFor,
+      organization_name: r.company?.name ?? (r.companyInput || null), organization_domain: r.company?.domain ?? null,
+      hires_types: r.hiresTypes, picked_roles: r.roles, location: r.location,
     });
+    if (r.fullName) await supabase.from("profiles").update({ full_name: r.fullName }).eq("user_id", userId);
+    // Going Back and forward again must not create the same projects twice.
+    const key = r.roles.join("|") + "@" + (r.location ?? "");
+    if (!companyId || localStorage.getItem(STAGED_KEY(userId)) === key) return;
+    const { data: existing } = await supabase.from("projects").select("role_title").eq("company_id", companyId).in("role_title", r.roles.map((x) => x.slice(0, 120)));
+    const have = new Set((existing ?? []).map((x) => x.role_title));
+    const fresh = r.roles.filter((role) => !have.has(role.slice(0, 120)));
+    if (fresh.length) await supabase.from("projects").insert(fresh.map((role) => ({
+      company_id: companyId, created_by: userId, name: role.slice(0, 80), role_title: role.slice(0, 120), location: r.location,
+    })));
+    localStorage.setItem(STAGED_KEY(userId), key);
   } catch { /* the plan screen still comes next */ }
 }
 
@@ -119,7 +134,7 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
   const { user, loading, signOut } = useAuth();
   const { access, msg, checkout, recheck } = usePaidAccess(user?.id, () => { void signOut(); });
   const [embeddedOpen, setEmbeddedOpen] = useState(false);
-  const [selection, setSelection] = useState<PlanSelection>({ plan: "starter", interval: "month" });
+  const [selection, setSelection] = useState<PlanSelection>(DEFAULT_SELECTION);
   const startCheckout = (sel: PlanSelection = selection) => {
     setSelection(sel);
     if (stripePromise) setEmbeddedOpen(true);
@@ -136,14 +151,23 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
   if (!user) return <Navigate to="/auth" replace />;
 
   if (access === "ok") return <>{children}</>;
-  if (access === "choose" && !onboarded) {
+  if (access === "choose") {
+    const plans = ({ onBack, roleTitle }: { onBack: () => void; roleTitle: string | null }) => (
+      <PaywallChoice onCheckout={startCheckout} onRedeemed={recheck} onSignOut={() => signOut()} onBack={onBack} roleTitle={roleTitle} />
+    );
     return (
-      <div className="min-h-screen bg-background">
-        <HiringOnboarding onSkip={markOnboarded} onDone={async (r) => { await stageProject(user.id, r); markOnboarded(); }} />
-      </div>
+      <>
+        <HiringOnboarding
+          initialStep={onboarded ? "plans" : "hello"}
+          onSkip={onboarded ? undefined : markOnboarded}
+          onSignOut={() => signOut()}
+          onDone={async (r) => { await stageProject(user.id, r); markOnboarded(); }}
+          renderPlans={plans}
+        />
+        {embedded}
+      </>
     );
   }
-  if (access === "choose") return <><PaywallChoice onCheckout={startCheckout} onRedeemed={recheck} onSignOut={() => signOut()} />{embedded}</>;
   if (access === "beta-ended") return <><BetaEnded userId={user.id} email={user.email} onCheckout={startCheckout} onSignOut={() => signOut()} />{embedded}</>;
   if (access === "error") {
     return (

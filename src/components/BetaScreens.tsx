@@ -5,14 +5,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { PlanPicker, type PlanSelection } from "@/components/PlanPicker";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+import { DEFAULT_SELECTION, PlanPicker, type PlanSelection } from "@/components/PlanPicker";
+import { OslrWordmark } from "@/components/brand/OslrWordmark";
 
-/** Shown to signed-in users without a plan: pick Starter or Pro, or redeem an invite code. */
-export function PaywallChoice({ onCheckout, onRedeemed, onSignOut }: { onCheckout: (sel: PlanSelection) => void; onRedeemed: () => void; onSignOut: () => void }) {
+/** Plans step: Pro first, white gloss, Back to the results, sign out, invite codes. */
+export function PaywallChoice({ onCheckout, onRedeemed, onSignOut, onBack, roleTitle, embedded = false }: {
+  onCheckout: (sel: PlanSelection) => void; onRedeemed: () => void; onSignOut: () => void;
+  onBack?: () => void; roleTitle?: string | null; embedded?: boolean;
+}) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [showCode, setShowCode] = useState(false);
-  const [selection, setSelection] = useState<PlanSelection>({ plan: "starter", interval: "month" });
+  const [selection, setSelection] = useState<PlanSelection>(DEFAULT_SELECTION);
   const [catalogKey, setCatalogKey] = useState(0);
 
   const redeem = async (e: React.FormEvent) => {
@@ -41,34 +46,75 @@ export function PaywallChoice({ onCheckout, onRedeemed, onSignOut }: { onCheckou
     onRedeemed();
   };
 
+  const planName = selection.plan === "pro" ? "Pro" : "Starter";
+  const body = (
+    <div className="journey-step space-y-7">
+      <div className="space-y-2 text-center">
+        <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
+          {roleTitle ? <>Your <span className="journey-ink">{roleTitle}</span> search is ready.</> : <>Your search is <span className="journey-ink">ready</span>.</>}
+        </h1>
+        <p className="mx-auto max-w-md text-muted-foreground">Pick how you want to run it. Change or cancel anytime.</p>
+      </div>
+      <PlanPicker key={catalogKey} value={selection} onChange={setSelection} />
+      <div className="flex flex-col items-center gap-3">
+        <button type="button" className="journey-cta press" onClick={() => onCheckout(selection)}>
+          Start with {planName} <ArrowRight className="h-4 w-4" />
+        </button>
+        <p className="text-center text-xs text-muted-foreground">Searches are free. Credits only spend on contact details we find.</p>
+        <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setShowCode((v) => !v)}>
+          Have a code?
+        </button>
+        {showCode && (
+          <form onSubmit={redeem} className="flex w-full max-w-xs gap-2">
+            <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Invite code" aria-label="Invite code" className="journey-input h-10 rounded-full px-4 text-sm" />
+            <Button type="submit" variant="outline" className="rounded-full" disabled={busy || !code.trim()}>{busy ? "Checking…" : "Apply"}</Button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+  if (embedded) return body;
+
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden p-6">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_50%_at_50%_0%,hsl(var(--primary)/0.12),transparent_70%)]" aria-hidden="true" />
-      <div className="relative w-full max-w-2xl space-y-6">
-        <div className="space-y-2 text-center">
-          <p className="font-heading text-sm font-semibold tracking-[0.25em] text-primary">OSLR</p>
-          <h1 className="font-heading text-3xl font-semibold">Choose your plan</h1>
-          <p className="mx-auto max-w-md text-sm text-muted-foreground">
-            Searches, filters and ranking are always free. Credits only spend on contact details you reveal, and you are never charged when nothing is found.
-          </p>
-        </div>
-        <PlanPicker key={catalogKey} value={selection} onChange={setSelection} />
-        <Button className="w-full" size="lg" onClick={() => onCheckout(selection)}>
-          Continue to secure checkout
-        </Button>
-        <div className="text-center">
-          <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setShowCode((v) => !v)}>
-            Have an invite code?
-          </button>
-          {showCode && (
-            <form onSubmit={redeem} className="mx-auto mt-3 flex max-w-xs gap-2">
-              <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Invite code" aria-label="Invite code" />
-              <Button type="submit" variant="outline" disabled={busy || !code.trim()}>{busy ? "Checking…" : "Apply"}</Button>
-            </form>
+    <JourneyShell onBack={onBack} onSignOut={onSignOut} progress={1}>
+      {body}
+    </JourneyShell>
+  );
+}
+
+/** White gloss frame shared by the signup journey and the plan screens. */
+export function JourneyShell({ children, onBack, onSignOut, onSkip, progress, counter, tags, wide = true }: {
+  children: React.ReactNode; onBack?: () => void; onSignOut?: () => void; onSkip?: () => void;
+  progress?: number; counter?: string; tags?: React.ReactNode; wide?: boolean;
+}) {
+  return (
+    <div className="journey-stage relative flex min-h-screen w-full flex-col items-center px-4 pb-12 pt-6 sm:pt-8">
+      <header className="mb-6 flex w-full max-w-4xl items-center justify-between">
+        <div className="w-24">
+          {onBack && (
+            <button type="button" onClick={onBack} className="journey-chip press inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium">
+              <ArrowLeft className="h-4 w-4" /> Back
+            </button>
           )}
         </div>
-        <button className="w-full text-center text-xs text-muted-foreground hover:text-foreground" onClick={onSignOut}>Sign out</button>
-      </div>
+        <OslrWordmark className="h-7" />
+        <div className="flex w-24 justify-end gap-3 text-sm text-muted-foreground">
+          {onSkip && <button type="button" onClick={onSkip} className="hover:text-foreground">Skip</button>}
+          {onSignOut && <button type="button" onClick={onSignOut} className="hover:text-foreground">Sign out</button>}
+        </div>
+      </header>
+      <main className={`journey-card relative w-full overflow-hidden rounded-[32px] ${wide ? "max-w-4xl" : "max-w-3xl"}`}>
+        {progress !== undefined && (
+          <div className="absolute inset-x-0 top-0 h-1 bg-muted/70" aria-label={counter ? `Step ${counter}` : undefined}>
+            <span className="journey-bar block h-full" style={{ transform: `scaleX(${progress})` }} />
+          </div>
+        )}
+        {counter && <div className="absolute right-7 top-6 font-mono text-xs tracking-wider text-muted-foreground">{counter}</div>}
+        <div className="flex min-h-[540px] flex-col px-6 pb-9 pt-14 sm:px-14">
+          {tags}
+          <div className="flex flex-1 flex-col justify-center">{children}</div>
+        </div>
+      </main>
     </div>
   );
 }
@@ -110,8 +156,9 @@ export function BetaEnded({ userId, email, onCheckout, onSignOut }: { userId: st
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-6">
-      <div className="w-full max-w-md space-y-6 rounded-2xl border border-border bg-card p-6">
+    <div className="journey-stage flex min-h-screen flex-col items-center justify-center gap-6 p-6">
+      <OslrWordmark className="h-7" />
+      <div className="journey-card w-full max-w-md space-y-6 rounded-[28px] p-7">
         <div className="space-y-1">
           <h1 className="font-heading text-xl font-semibold">Your invite pass has ended</h1>
           <p className="text-sm text-muted-foreground">Thanks for trying Oslr early. Tell us how it went.</p>
@@ -119,7 +166,7 @@ export function BetaEnded({ userId, email, onCheckout, onSignOut }: { userId: st
         {sent ? (
           <div className="space-y-4">
             <p className="text-sm">Feedback sent. Thank you.</p>
-            <Button className="w-full" onClick={onCheckout}>Choose a plan to keep going</Button>
+            <button type="button" className="journey-cta press w-full" onClick={onCheckout}>Choose a plan to keep going</button>
           </div>
         ) : (
           <form onSubmit={submit} className="space-y-5">
@@ -130,7 +177,7 @@ export function BetaEnded({ userId, email, onCheckout, onSignOut }: { userId: st
               <Label htmlFor="sugg">Any suggestions for future use?</Label>
               <Textarea id="sugg" value={suggestions} onChange={(e) => setSuggestions(e.target.value)} rows={4} maxLength={4000} />
             </div>
-            <Button type="submit" className="w-full" disabled={busy || !experience || !intuitive || !easy}>{busy ? "Sending…" : "Send feedback"}</Button>
+            <button type="submit" className="journey-cta press w-full" disabled={busy || !experience || !intuitive || !easy}>{busy ? "Sending…" : "Send feedback"}</button>
           </form>
         )}
         <button className="w-full text-xs text-muted-foreground hover:text-foreground" onClick={onSignOut}>Sign out</button>

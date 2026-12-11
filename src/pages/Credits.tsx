@@ -28,7 +28,7 @@ export function CreditsPanel() {
   const [rows, setRows] = useState<Tx[]>([]);
   const [plan, setPlan] = useState<{ subscribed: boolean; plan?: "starter" | "pro" | "beta" | null; interval?: "month" | "year" | null; renews_at: string | null; cancel_at_period_end: boolean; beta_eligible?: boolean; seats_used?: number; monthly_credits?: number } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [pick, setPick] = useState<"starter" | "pro" | "beta">("starter");
+  const [pick, setPick] = useState<"starter" | "pro" | "beta">("pro");
   const [yearly, setYearly] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const planName = plan?.plan === "pro" ? "Pro" : plan?.plan === "beta" ? "Early access" : "Starter";

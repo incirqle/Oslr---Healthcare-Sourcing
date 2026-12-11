@@ -1118,7 +1118,7 @@ function Billing({
   catalogError: boolean;
   onChanged: () => void | Promise<unknown>;
 }) {
-  const [pick, setPick] = useState<"starter" | "pro" | "beta">("starter");
+  const [pick, setPick] = useState<"starter" | "pro" | "beta">("pro");
   const [year, setYear] = useState(false);
   const [checkout, setCheckout] = useState(false);
   const [busy, setBusy] = useState(false);

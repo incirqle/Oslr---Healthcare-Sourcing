@@ -232,6 +232,13 @@
       "when": 1797022845491,
       "tag": "0032_pro_trial_code",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797025700831,
+      "tag": "0033_signup_answers",
+      "breakpoints": true
     }
   ]
 }

@@ -27,3 +27,4 @@
 - AppLayout resolves project context via `project-navigation.ts`; project search, agents and sync use scoped routes, and agent detail resolves its parent. Why: names, destinations and return paths stay consistent.
 - Background jobs need the service key or cron job token (`_shared/job-auth.ts`). Why: no outside triggers.
 - Prerender public HTML from the marketing registry; private pages stay SPA-only. Why: bots need the actual page without JS.
+- The new-account journey (questions, buildup, reveal, plans) is one component, `onboarding/HiringOnboarding.tsx`, with step order and Back paths in `src/lib/signup-journey.ts` (tested); plans render inside it via `renderPlans` so Back always works, and answers persist to `signup_answers`. Why: one flow with no dead ends and one place that defines its order.

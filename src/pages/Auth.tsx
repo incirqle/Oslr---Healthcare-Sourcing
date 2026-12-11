@@ -7,7 +7,6 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Clock, Stethoscope, Eye, EyeOff, Check, Mail } from "lucide-react";
 import oslrWordmark from "@/assets/oslr-wordmark.svg";
-import oslrLogo from "@/assets/oslr-logo.svg";
 import { toast } from "sonner";
 import { lovable } from "@/integrations/lovable/index";
 import { describeAuthError } from "@/lib/auth-errors";
@@ -239,7 +238,7 @@ export default function Auth() {
       <div className="flex w-full items-center justify-center lg:w-[400px] lg:shrink-0">
         <div className="w-full max-w-sm">
           <div className="flex items-center justify-center mb-8 lg:hidden">
-            <img src={oslrLogo} alt="Oslr" className="h-16 w-16 rounded-2xl" />
+            <img src={oslrWordmark} alt="Oslr" className="h-8 w-fit" />
           </div>
 
           {inviteInfo && (

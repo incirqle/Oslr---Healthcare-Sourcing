@@ -25,13 +25,13 @@ export default function OnboardingLab() {
   return (
     <div className="grid min-h-screen grid-cols-1 bg-background lg:grid-cols-[minmax(0,1fr)_360px]">
       <main className="relative min-w-0 pt-10 lg:pt-0">
-        <div className="absolute left-4 top-4 z-10 rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+        <div className="absolute bottom-4 left-4 z-10 rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
           Test mode · nothing is saved
         </div>
         {result ? (
           <div className="mx-auto flex max-w-xl flex-col gap-4 px-5 py-24">
             <h1 className="font-heading text-2xl font-semibold">Finished</h1>
-            <p className="text-muted-foreground">A real new account would now get a project for this role, then see the plan screen.</p>
+            <p className="text-muted-foreground">A real new account would now save these answers, get a project for each picked role, then see the plan screen.</p>
             <pre className="overflow-auto rounded-xl border border-border bg-card p-4 text-xs">{JSON.stringify(result, null, 2)}</pre>
             <Button onClick={reset} className="w-fit"><RotateCcw className="mr-2 h-4 w-4" />Run again</Button>
           </div>

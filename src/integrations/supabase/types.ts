@@ -2266,6 +2266,57 @@ export type Database = {
         }
         Relationships: []
       }
+      signup_answers: {
+        Row: {
+          company_id: string | null
+          created_at: string
+          hires_types: string[]
+          hiring_for: string | null
+          job_role: string | null
+          location: string | null
+          organization_domain: string | null
+          organization_name: string | null
+          picked_roles: string[]
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id?: string | null
+          created_at?: string
+          hires_types?: string[]
+          hiring_for?: string | null
+          job_role?: string | null
+          location?: string | null
+          organization_domain?: string | null
+          organization_name?: string | null
+          picked_roles?: string[]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          company_id?: string | null
+          created_at?: string
+          hires_types?: string[]
+          hiring_for?: string | null
+          job_role?: string | null
+          location?: string | null
+          organization_domain?: string | null
+          organization_name?: string | null
+          picked_roles?: string[]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "signup_answers_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sourcing_agents: {
         Row: {
           calibration_approved: number | null

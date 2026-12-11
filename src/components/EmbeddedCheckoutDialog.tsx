@@ -13,7 +13,7 @@ interface Props {
 }
 
 /** On-site Stripe checkout: the payment form lives inside Oslr, no redirect. */
-export function EmbeddedCheckoutDialog({ open, onOpenChange, plan = "starter", interval = "month" }: Props) {
+export function EmbeddedCheckoutDialog({ open, onOpenChange, plan = "pro", interval = "month" }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [selection, setSelection] = useState<PlanSelection>({
     plan: plan === "pro" ? "pro" : "starter",

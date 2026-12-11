@@ -34,3 +34,17 @@ describe("planPriceLabel", () => {
     expect(priceOf(starter, "month")?.amount).toBe(12900);
   });
 });
+
+import { DEFAULT_SELECTION, planRows } from "./PlanPicker";
+
+describe("plan screen", () => {
+  it("starts with Pro selected", () => {
+    expect(DEFAULT_SELECTION).toEqual({ plan: "pro", interval: "month" });
+  });
+
+  it("shows Pro credits per seat and Starter credits for the workspace", () => {
+    const pro = { ...starter, id: "pro" as const, seats: 5, monthlyCredits: 500 };
+    expect(planRows("pro", pro).find((r) => r.label === "Contact credits")?.value).toBe("500 per seat, monthly");
+    expect(planRows("starter", starter).find((r) => r.label === "Seats")?.value).toBe("1 seat");
+  });
+});
