@@ -7,6 +7,20 @@ import { PaywallChoice, BetaEnded } from "@/components/BetaScreens";
 import { EmbeddedCheckoutDialog } from "@/components/EmbeddedCheckoutDialog";
 import { stripePromise } from "@/lib/stripe";
 import type { PlanSelection } from "@/components/PlanPicker";
+import { HiringOnboarding, type OnboardingResult } from "@/components/onboarding/HiringOnboarding";
+import { ONBOARDING_BRIEF_KEY, onboardingDoneKey } from "@/lib/onboarding-discovery";
+
+/** Turn the onboarding pick into a ready project; never blocks reaching plans. */
+async function stageProject(userId: string, r: OnboardingResult) {
+  localStorage.setItem(ONBOARDING_BRIEF_KEY, JSON.stringify({ role: r.role, location: r.location, organization: r.company?.name ?? r.companyInput }));
+  try {
+    const { data: prof } = await supabase.from("profiles").select("company_id").eq("user_id", userId).maybeSingle();
+    if (!prof?.company_id) return;
+    await supabase.from("projects").insert({
+      company_id: prof.company_id, created_by: userId, name: r.role.slice(0, 80), role_title: r.role.slice(0, 120), location: r.location,
+    });
+  } catch { /* the plan screen still comes next */ }
+}
 
 const IS_PREVIEW = window.location.hostname.includes("-preview--");
 
@@ -111,6 +125,9 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
     if (stripePromise) setEmbeddedOpen(true);
     else checkout();
   };
+  const [onboarded, setOnboarded] = useState(() => !!user && !!localStorage.getItem(onboardingDoneKey(user.id)));
+  useEffect(() => { if (user) setOnboarded(!!localStorage.getItem(onboardingDoneKey(user.id))); }, [user]);
+  const markOnboarded = () => { if (user) localStorage.setItem(onboardingDoneKey(user.id), "1"); setOnboarded(true); };
   const embedded = <EmbeddedCheckoutDialog open={embeddedOpen} onOpenChange={setEmbeddedOpen} plan={selection.plan} interval={selection.interval} />;
 
   // Editor preview without a sign-in stays open for building.
@@ -119,6 +136,13 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
   if (!user) return <Navigate to="/auth" replace />;
 
   if (access === "ok") return <>{children}</>;
+  if (access === "choose" && !onboarded) {
+    return (
+      <div className="min-h-screen bg-background">
+        <HiringOnboarding onSkip={markOnboarded} onDone={async (r) => { await stageProject(user.id, r); markOnboarded(); }} />
+      </div>
+    );
+  }
   if (access === "choose") return <><PaywallChoice onCheckout={startCheckout} onRedeemed={recheck} onSignOut={() => signOut()} />{embedded}</>;
   if (access === "beta-ended") return <><BetaEnded userId={user.id} email={user.email} onCheckout={startCheckout} onSignOut={() => signOut()} />{embedded}</>;
   if (access === "error") {

@@ -27,3 +27,4 @@
 - AppLayout resolves project context via `project-navigation.ts`; project search, agents and sync use scoped routes, and agent detail resolves its parent. Why: names, destinations and return paths stay consistent.
 - Background jobs need the service key or cron job token (`_shared/job-auth.ts`). Why: no outside triggers.
 - Prerender public HTML from the marketing registry; private pages stay SPA-only. Why: bots need the actual page without JS.
+- New-account onboarding (`HiringOnboarding`, shown by ProtectedRoute before plans) reads only `onboarding-discovery`: CrustData job search for doctor/nursing roles and a two-person preview, both re-checked by `_shared/onboarding/clinical-jobs.ts`, cached 30 days in `company_enrichment_cache` with a per-user daily cap on uncached lookups; it never uses PDL and never returns counts. Why: signups that leave must cost little, and rural areas must not look empty.

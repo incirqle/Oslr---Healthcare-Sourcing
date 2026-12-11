@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Auth from "./pages/Auth";
 import ResetPassword from "./pages/ResetPassword";
 import HomeRoute from "./marketing/HomeRoute";
+import OnboardingLab from "./pages/testing/OnboardingLab";
 import MarketingPage from "./marketing/MarketingPage";
 import { MARKETING_ROUTES } from "./marketing/routes";
 import Dashboard from "./pages/Dashboard";
@@ -47,6 +48,7 @@ const App = () => (
               <Route key={r.path} path={r.path} element={<MarketingPage route={r} />} />
             ))}
             <Route path="/auth" element={<Auth />} />
+            <Route path="/testing/onboarding" element={<OnboardingLab />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/dashboard" element={<P><Dashboard /></P>} />
             <Route path="/search" element={<P><SearchPage /></P>} />

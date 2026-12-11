@@ -475,3 +475,17 @@ body:has(.oslr-public-loading) {
   .bar-fill { animation: none; }
   .press:active, .lift:hover, .lift:active { transform: none; }
 }
+
+/* Hiring onboarding: one question at a time, answers collect at the top. */
+.onb-step { animation: rise-in 260ms var(--ease-out-strong) both; }
+.onb-card { transition: transform 160ms var(--ease-out-strong), border-color 200ms ease, background-color 200ms ease; }
+.onb-card:active { transform: scale(0.98); }
+@media (hover: hover) and (pointer: fine) {
+  .onb-card:hover { border-color: hsl(var(--primary) / 0.6); }
+}
+.onb-progress > span { transition: transform 300ms var(--ease-out-strong); transform-origin: left; }
+.onb-pill { animation: agent-fade 200ms ease both; }
+@media (prefers-reduced-motion: reduce) {
+  .onb-step { animation: agent-fade 200ms ease both; }
+  .onb-card, .onb-card:active { transform: none; }
+}
