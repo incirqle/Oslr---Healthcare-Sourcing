@@ -17,6 +17,7 @@ import { SuccessBanner } from "@/components/onboarding/SuccessBanner";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchSearchUsage } from "@/lib/search-meter";
 import { FirstRunGuide, STARTER_PROMPTS } from "@/components/dashboard/FirstRunGuide";
+import { FirstRunLaunch } from "@/components/dashboard/FirstRunLaunch";
 
 function metric(value: number) {
   return value === 0 ? "-" : value.toLocaleString();
@@ -113,6 +114,7 @@ export default function Dashboard() {
           </div>
         </div>
 
+        <FirstRunLaunch />
         {isNew && <FirstRunGuide />}
         <div className="grid grid-cols-1 gap-3 [&>*]:min-w-0 lg:grid-cols-3">
           <div className="hero-panel rise flex flex-col gap-3 rounded-2xl p-4" style={{ ["--i" as string]: 1 }}>

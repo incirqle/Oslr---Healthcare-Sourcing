@@ -16,7 +16,6 @@ export function PaywallChoice({ onCheckout, onRedeemed, onSignOut, onBack, roleT
 }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const [showCode, setShowCode] = useState(false);
   const [selection, setSelection] = useState<PlanSelection>(DEFAULT_SELECTION);
   const [catalogKey, setCatalogKey] = useState(0);
 
@@ -33,7 +32,6 @@ export function PaywallChoice({ onCheckout, onRedeemed, onSignOut, onBack, roleT
       toast.success("Beta price applied. Starter is now $115 a month.");
       setSelection({ plan: "starter", interval: "month" });
       setCatalogKey((k) => k + 1);
-      setShowCode(false);
       return;
     }
     const { data, error } = await supabase.rpc("redeem_beta_code", { _code: code });
@@ -48,28 +46,22 @@ export function PaywallChoice({ onCheckout, onRedeemed, onSignOut, onBack, roleT
 
   const planName = selection.plan === "pro" ? "Pro" : "Starter";
   const body = (
-    <div className="journey-step space-y-7">
+    <div className="journey-step space-y-5">
       <div className="space-y-2 text-center">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">
-          {roleTitle ? <>Your <span className="journey-ink">{roleTitle}</span> search is ready.</> : <>Your search is <span className="journey-ink">ready</span>.</>}
-        </h1>
-        <p className="mx-auto max-w-md text-muted-foreground">Pick how you want to run it. Change or cancel anytime.</p>
+        <h1 className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl">Pick your <span className="journey-ink">plan</span>.</h1>
+        <p className="mx-auto max-w-md text-muted-foreground">{roleTitle ? `Your ${roleTitle} project and Agent start the moment you're in.` : "Your project and Agent start the moment you're in."} Change or cancel anytime.</p>
       </div>
+      <form onSubmit={redeem} className="journey-chip mx-auto flex w-full max-w-md items-center gap-2 rounded-full p-1.5 pl-5">
+        <span className="shrink-0 text-sm font-medium">Have an invite code?</span>
+        <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Enter your code" aria-label="Invite code" className="h-10 min-w-0 flex-1 border-0 bg-transparent px-2 text-sm shadow-none focus-visible:ring-0" />
+        <Button type="submit" className="h-10 rounded-full px-5" disabled={busy || !code.trim()}>{busy ? "Checking…" : "Apply"}</Button>
+      </form>
       <PlanPicker key={catalogKey} value={selection} onChange={setSelection} />
       <div className="flex flex-col items-center gap-3">
         <button type="button" className="journey-cta press" onClick={() => onCheckout(selection)}>
           Start with {planName} <ArrowRight className="h-4 w-4" />
         </button>
         <p className="text-center text-xs text-muted-foreground">Searches are free. Credits only spend on contact details we find.</p>
-        <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setShowCode((v) => !v)}>
-          Have a code?
-        </button>
-        {showCode && (
-          <form onSubmit={redeem} className="flex w-full max-w-xs gap-2">
-            <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Invite code" aria-label="Invite code" className="journey-input h-10 rounded-full px-4 text-sm" />
-            <Button type="submit" variant="outline" className="rounded-full" disabled={busy || !code.trim()}>{busy ? "Checking…" : "Apply"}</Button>
-          </form>
-        )}
       </div>
     </div>
   );

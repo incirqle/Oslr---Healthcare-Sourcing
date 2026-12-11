@@ -9,6 +9,7 @@ import { stripePromise } from "@/lib/stripe";
 import { DEFAULT_SELECTION, type PlanSelection } from "@/components/PlanPicker";
 import { HiringOnboarding, type OnboardingResult } from "@/components/onboarding/HiringOnboarding";
 import { ONBOARDING_BRIEF_KEY, onboardingDoneKey } from "@/lib/onboarding-discovery";
+import { readKickoff, writeKickoff } from "@/lib/first-run-kickoff";
 
 const STAGED_KEY = (uid: string) => `oslr_onboarding_staged:${uid}`;
 
@@ -34,6 +35,13 @@ async function stageProject(userId: string, r: OnboardingResult) {
       company_id: companyId, created_by: userId, name: role.slice(0, 80), role_title: role.slice(0, 120), location: r.location,
     })));
     localStorage.setItem(STAGED_KEY(userId), key);
+    // The first role's project gets its Agent started on the first Dashboard visit.
+    const main = r.roles[0];
+    const { data: proj } = await supabase.from("projects").select("id").eq("company_id", companyId).eq("role_title", main.slice(0, 120)).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const prev = readKickoff(userId);
+    if (proj?.id && prev?.projectId !== proj.id) {
+      writeKickoff(userId, { projectId: proj.id, role: main, location: r.location, requestId: crypto.randomUUID(), status: "pending" });
+    }
   } catch { /* the plan screen still comes next */ }
 }
 

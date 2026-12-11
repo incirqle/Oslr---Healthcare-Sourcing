@@ -105,7 +105,7 @@ function IntervalSwitch({ value, onChange, light }: { value: PlanSelection; onCh
 }
 
 /**
- * Pro-first plan cards with a monthly / yearly switch.
+ * Plan cards in price order (Starter left, Pro right), Pro pre-selected and highlighted with a monthly / yearly switch.
  * Prices, seats and credit pools come from the live billing catalog, never hardcoded.
  * `compact` is the small picker inside the checkout window.
  */
@@ -147,7 +147,7 @@ export function PlanPicker({
       <div className={cn("space-y-3", className)}>
         <IntervalSwitch value={value} onChange={onChange} />
         <div className="grid grid-cols-2 gap-3">
-          {(["pro", "starter"] as const).map((id) => {
+          {(["starter", "pro"] as const).map((id) => {
             const option = byId.get(id);
             const price = priceFor(option, value.interval);
             const selected = value.plan === id;
@@ -174,8 +174,8 @@ export function PlanPicker({
   return (
     <div className={cn("space-y-5", className)}>
       <IntervalSwitch value={value} onChange={onChange} light />
-      <div className="grid gap-4 md:grid-cols-[1.25fr_1fr] md:items-stretch">
-        {(["pro", "starter"] as const).map((id) => {
+      <div className="grid gap-4 md:grid-cols-[1fr_1.2fr] md:items-stretch">
+        {(["starter", "pro"] as const).map((id) => {
           const option = byId.get(id);
           const price = priceFor(option, value.interval);
           const selected = value.plan === id;

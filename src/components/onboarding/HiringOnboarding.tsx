@@ -23,6 +23,7 @@ const initials = (name: string) => name.split(/\s+/).map((p) => p[0]).join("").s
 const tidy = (t: string) => (t === t.toLowerCase() ? t.replace(/\b\w/g, (c) => c.toUpperCase()) : t);
 /** "Physician - Hand Surgeon (Full Time)" reads as "Hand Surgeon". */
 export const cleanRole = (t: string) => t.replace(/^(physician|provider)\s*[-–:]\s*/i, "").replace(/\s*\((full|part)[ -]?time\)|\s*\(prn\)/gi, "").trim() || t;
+const JOBS_PER_PAGE = 6;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function Logo({ src, name, className }: { src: string | null; name: string; className?: string }) {
@@ -73,8 +74,7 @@ export function HiringOnboarding({ onDone, onSkip, onSignOut, onDebug, renderPla
   const [fromJob, setFromJob] = useState(false);
   const [people, setPeople] = useState<PreviewPerson[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
-  const [phase, setPhase] = useState(0);
-  const [ready, setReady] = useState(false);
+  const [jobPage, setJobPage] = useState(0);
   const [finishing, setFinishing] = useState(false);
   const roleRef = useRef<HTMLInputElement>(null);
   const run = useRef(0);
@@ -98,7 +98,7 @@ export function HiringOnboarding({ onDone, onSkip, onSignOut, onDebug, renderPla
       const isDomain = /^(https?:\/\/)?(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(q);
       // A name-only guess with no roles may be the wrong organization: don't show it back.
       found = r.jobs?.length || isDomain ? r.company : null;
-      setJobs(found ? r.jobs ?? [] : []);
+      setJobs(found ? r.jobs ?? [] : []); setJobPage(0);
       const st = r.jobs?.[0]?.state ?? "";
       if (st) setLocation(st);
     } catch (err) {
@@ -114,19 +114,18 @@ export function HiringOnboarding({ onDone, onSkip, onSignOut, onDebug, renderPla
     roles = roles.map(cleanRole);
     const main = roles[0];
     setPicked(roles); setRole(main); setFromJob(fromPosting); setLocation(loc);
-    setPeople([]); setReady(false); setPhase(0); go("buildup");
+    setPeople([]); go("buildup");
     const id = ++run.current;
     const request = { action: "preview", role: main, location: loc || null, exclude_company_id: company?.id ?? null };
     const lookup = previewClinicians(main, loc || null, company?.id ?? null)
       .then((r) => { onDebug?.({ step: "preview", request, debug: r.debug, at: Date.now() }); return r.people ?? []; })
       .catch((err) => { onDebug?.({ step: "preview", request, error: err instanceof Error ? err.message : "failed", at: Date.now() }); return [] as PreviewPerson[]; });
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const beat = reduce ? 250 : 900;
+    const beat = reduce ? 300 : 1200;
     (async () => {
-      for (let i = 1; i <= 3; i++) { await wait(beat); if (run.current !== id) return; setPhase(i); }
-      const found = await lookup;
+      const [found] = await Promise.all([lookup, wait(beat)]);
       if (run.current !== id) return;
-      setPeople(found.slice(0, 2)); setReady(true);
+      setPeople(found.slice(0, 2)); go("reveal");
     })();
   };
 
@@ -265,26 +264,37 @@ export function HiringOnboarding({ onDone, onSkip, onSignOut, onDebug, renderPla
           <Cta onClick={next} disabled={!hires.length}>Continue <ArrowRight className="h-4 w-4" /></Cta>
         </div>
       ) : step === "jobs" && company ? (
-        <div key="jobs" className="journey-step space-y-6">
-          <div className="space-y-3">
-            <H>Want us to help you fill some of these?</H>
-            <Sub>Clinical roles {company.name} has posted recently. Pick the ones to start with.</Sub>
+        <div key="jobs" className="journey-step space-y-5">
+          <div className="flex items-center gap-4">
+            <Logo src={company.logo} name={company.name} className="h-14 w-14 shrink-0 border border-border" />
+            <div className="min-w-0">
+              <H>Want help filling these?</H>
+              <p className="mt-1 text-sm text-muted-foreground">Open clinical roles at {company.name}. Pick any to start.</p>
+            </div>
           </div>
-          <div className="max-h-[340px] space-y-2.5 overflow-y-auto pr-1">
-            {jobs.map((j) => {
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {jobs.slice(jobPage * JOBS_PER_PAGE, (jobPage + 1) * JOBS_PER_PAGE).map((j) => {
               const on = picked.includes(j.title);
               return (
                 <button key={j.title} type="button" aria-pressed={on} onClick={() => { setPicked((l) => toggle(l, j.title)); if (!on && j.state) setLocation(j.state); }}
-                  className="journey-chip flex w-full items-center gap-4 rounded-2xl p-4 text-left">
-                  <span className={cn("journey-check flex h-6 w-6 shrink-0 items-center justify-center rounded-full border", on ? "border-transparent bg-foreground text-background" : "border-border")}>{on && <Check className="h-3.5 w-3.5" strokeWidth={3} />}</span>
+                  className="journey-chip flex w-full items-center gap-3 rounded-2xl p-3 text-left">
+                  <Logo src={company.logo} name={company.name} className="h-10 w-10 shrink-0 border border-border" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{j.title}</span>
-                    <span className="text-sm text-muted-foreground">{FAMILY_LABEL[j.family]}{j.city ? ` · ${j.city}${j.state ? `, ${j.state}` : ""}` : ""}</span>
+                    <span className="block truncate text-[15px] font-medium">{cleanRole(j.title)}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{FAMILY_LABEL[j.family]}{j.city ? ` · ${j.city}${j.state ? `, ${j.state}` : ""}` : ""}</span>
                   </span>
+                  <span className={cn("journey-check flex h-6 w-6 shrink-0 items-center justify-center rounded-full border", on ? "border-transparent bg-primary text-primary-foreground" : "border-border")}>{on && <Check className="h-3.5 w-3.5" strokeWidth={3} />}</span>
                 </button>
               );
             })}
           </div>
+          {jobs.length > JOBS_PER_PAGE && (
+            <div className="flex items-center justify-center gap-3 text-sm text-muted-foreground">
+              <button type="button" disabled={jobPage === 0} onClick={() => setJobPage((x) => x - 1)} className="hover:text-foreground disabled:opacity-40">Previous</button>
+              <span className="tabular-nums">{jobPage + 1} of {Math.ceil(jobs.length / JOBS_PER_PAGE)}</span>
+              <button type="button" disabled={(jobPage + 1) * JOBS_PER_PAGE >= jobs.length} onClick={() => setJobPage((x) => x + 1)} className="hover:text-foreground disabled:opacity-40">More roles</button>
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <button type="button" onClick={() => go("ask")} className="text-sm text-muted-foreground hover:text-foreground">A different role</button>
             <Cta disabled={!picked.length} onClick={() => {
@@ -312,29 +322,17 @@ export function HiringOnboarding({ onDone, onSkip, onSignOut, onDebug, renderPla
           <Cta type="submit" disabled={role.trim().length < 2}>Help me fill this <ArrowRight className="h-4 w-4" /></Cta>
         </form>
       ) : step === "buildup" ? (
-        <div key="buildup" className="journey-step mx-auto w-full max-w-lg space-y-8 text-center">
-          <H>{ready ? <>Your search is <span className="journey-ink">ready</span>.</> : <>Building your <span className="journey-ink">{tidy(role)}</span> search{location ? ` in ${location}` : ""}</>}</H>
-          <ul className="space-y-3 text-left">
-            {[
-              where && fromJob ? `Reading ${where}'s openings` : `Understanding the ${tidy(role)} role`,
-              "Matching specialty and training level",
-              "Ranking the clinicians who fit",
-            ].map((label, i) => {
-              const done = phase > i;
-              const active = phase === i;
-              return (
-                <li key={label} className="journey-chip flex items-center gap-3 rounded-2xl px-4 py-3.5">
-                  <span className={cn("journey-check flex h-7 w-7 shrink-0 items-center justify-center rounded-full", done ? "bg-foreground text-background" : "bg-muted text-muted-foreground")}>
-                    {done ? <Check className="h-4 w-4" strokeWidth={3} /> : active ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <span className="h-1.5 w-1.5 rounded-full bg-current" />}
-                  </span>
-                  <span className={cn("font-medium", !done && !active && "text-muted-foreground")}>{label}</span>
-                </li>
-              );
-            })}
-          </ul>
-          <div className="flex justify-center">
-            {ready ? <Cta onClick={() => go("reveal")}>Let's see the results <ArrowRight className="h-4 w-4" /></Cta>
-              : <p className="h-12 text-sm text-muted-foreground" role="status">Hang tight, this takes a few seconds</p>}
+        <div key="buildup" className="journey-step space-y-7 text-center">
+          <H>Finding <span className="journey-ink">{tidy(role)}</span> clinicians{location ? ` in ${location}` : ""}</H>
+          <div className="grid gap-4 sm:grid-cols-2" role="status" aria-label="Finding clinicians">
+            {[0, 1].map((i) => (
+              <div key={i} className="journey-chip flex flex-col items-center gap-4 rounded-3xl p-6">
+                <div className="h-20 w-20 animate-pulse rounded-full bg-muted" />
+                <div className="h-4 w-32 animate-pulse rounded-full bg-muted" />
+                <div className="h-3 w-44 animate-pulse rounded-full bg-muted/70" />
+                <div className="mt-2 h-8 w-full animate-pulse rounded-xl bg-muted/60" />
+              </div>
+            ))}
           </div>
         </div>
       ) : (
@@ -342,7 +340,7 @@ export function HiringOnboarding({ onDone, onSkip, onSignOut, onDebug, renderPla
           <div className="space-y-3 text-center">
             <H>{people.length ? <>Here's who's <span className="journey-ink">out there</span>.</> : <>We'll start the search the <span className="journey-ink">moment you're in</span>.</>}</H>
             <p className="mx-auto max-w-xl text-muted-foreground sm:text-lg">
-              {people.length ? `A first look at ${tidy(role)} clinicians${location ? ` in ${location}` : ""}. Your full ranked list is waiting inside.`
+              {people.length ? `A first look at ${tidy(role)} clinicians${location ? ` in ${location}` : ""}. More are waiting inside.`
                 : `Your ${tidy(role)} search runs as soon as you're in, and an Agent keeps looking every day.`}
             </p>
           </div>
@@ -370,10 +368,10 @@ export function HiringOnboarding({ onDone, onSkip, onSignOut, onDebug, renderPla
           )}
           <div className="journey-reveal flex items-center justify-center gap-2 text-sm" style={{ ["--i" as string]: 2 }}>
             <Sparkles className="h-4 w-4 journey-ink" />
-            <span>Your {picked.length > 1 ? `${Math.min(picked.length, MAX_STAGED_PROJECTS)} projects are` : "project is"} set up and waiting inside.</span>
+            <span>Your {picked.length > 1 ? "projects and Agent start" : "project and Agent start"} the moment you're in.</span>
           </div>
           <div className="flex justify-center">
-            <Cta onClick={unlock} disabled={finishing}>{renderPlans ? "Unlock your search" : finishLabel} <ArrowRight className="h-4 w-4" /></Cta>
+            <Cta onClick={unlock} disabled={finishing}>{renderPlans ? "Choose your plan" : finishLabel} <ArrowRight className="h-4 w-4" /></Cta>
           </div>
         </div>
       )}
