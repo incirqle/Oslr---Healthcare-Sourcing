@@ -1,0 +1,1 @@
+- Onboarding lookups (jobs, two-person preview) use CrustData only, re-check rows with `_shared/onboarding/clinical-jobs.ts`, cache 30 days and cap uncached calls per user per day; never PDL, never counts. Why: visitors who leave must cost little and rural areas must not look empty.
