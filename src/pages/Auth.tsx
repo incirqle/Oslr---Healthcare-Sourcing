@@ -194,10 +194,11 @@ export default function Auth() {
   }
 
   return (
-    <div className="dark auth-canvas min-h-screen flex text-foreground">
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden">
-        <div className="auth-aura" aria-hidden="true" />
-        <div className="relative z-10 flex w-full flex-col justify-center gap-8 px-12 xl:px-16">
+    <div className="dark auth-canvas relative min-h-screen overflow-hidden text-foreground">
+      <div className="auth-aura" aria-hidden="true" />
+      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-6xl items-center gap-16 px-6 py-10 lg:px-10 xl:gap-24">
+      <div className="hidden lg:flex flex-1 min-w-0">
+        <div className="flex w-full max-w-lg flex-col gap-8">
           <img src={oslrWordmark} alt="Oslr" className="h-6 w-fit" />
           <div className="space-y-3">
             <h2 className="font-display text-4xl xl:text-5xl font-bold leading-[1.05] tracking-tight">
@@ -210,7 +211,7 @@ export default function Auth() {
             <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Knows where they are in training</p>
             <div className="mt-4 flex items-center">
               {["PGY-1", "PGY-3", "PGY-5", "Chief", "Fellow", "Attending"].map((s, i, a) => (
-                <div key={s} className="flex flex-1 items-center last:flex-none">
+                <div key={s} className="flex items-center">
                   <span className={`auth-step ${i === a.length - 1 ? "auth-step-on" : ""}`}>{s}</span>
                   {i < a.length - 1 && <span className="auth-rail" aria-hidden="true" />}
                 </div>
@@ -235,7 +236,7 @@ export default function Auth() {
       </div>
 
       {/* Right panel - Auth form */}
-      <div className="flex-1 flex items-center justify-center p-6 sm:p-8">
+      <div className="flex w-full items-center justify-center lg:w-[400px] lg:shrink-0">
         <div className="w-full max-w-sm">
           <div className="flex items-center justify-center mb-8 lg:hidden">
             <img src={oslrLogo} alt="Oslr" className="h-16 w-16 rounded-2xl" />
@@ -434,6 +435,7 @@ export default function Auth() {
           </Card>
           </>}
         </div>
+      </div>
       </div>
     </div>
   );
