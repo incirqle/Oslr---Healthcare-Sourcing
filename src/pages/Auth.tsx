@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Search, Users, FolderKanban, Download, Eye, EyeOff, Check, Mail } from "lucide-react";
+import { Clock, Stethoscope, Eye, EyeOff, Check, Mail } from "lucide-react";
 import oslrWordmark from "@/assets/oslr-wordmark.svg";
 import oslrLogo from "@/assets/oslr-logo.svg";
 import { toast } from "sonner";
@@ -14,12 +14,6 @@ import { describeAuthError } from "@/lib/auth-errors";
 import { useAuth } from "@/hooks/useAuth";
 import { authReturnUrl, clearPendingInvite, describeOAuthFailure, isObfuscatedDuplicate, pendingInvite, readAuthCallbackError, rememberInvite } from "@/lib/auth-flow";
 
-const features = [
-  { icon: Search, title: "AI-Powered Search", desc: "Find healthcare professionals with natural language queries" },
-  { icon: Users, title: "Candidate Management", desc: "Track and manage your recruiting pipeline in one place" },
-  { icon: FolderKanban, title: "Project Organization", desc: "Organize candidates into hiring projects by role" },
-  { icon: Download, title: "CSV Export", desc: "Export saved clinicians and contact details from your projects" },
-];
 
 export default function Auth() {
   const [searchParams] = useSearchParams();
@@ -200,47 +194,42 @@ export default function Auth() {
   }
 
   return (
-    <div className="min-h-screen flex bg-background">
-      {/* Left panel - Feature highlights */}
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-gradient-to-br from-[hsl(222,47%,11%)] via-[hsl(222,47%,14%)] to-[hsl(199,89%,20%)]">
-        {/* Subtle grid pattern */}
-        <div
-          className="absolute inset-0 opacity-[0.04]"
-          style={{
-            backgroundImage: `radial-gradient(circle at 1px 1px, hsl(199 89% 48% / 0.4) 1px, transparent 0)`,
-            backgroundSize: "32px 32px",
-          }}
-        />
-        {/* Glow accent */}
-        <div className="absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-primary/10 blur-[120px]" />
-
-        <div className="relative z-10 flex flex-col justify-center px-12 xl:px-16">
-          <div className="flex items-center gap-3 mb-10">
-            <img src={oslrWordmark} alt="Oslr" className="h-6" />
+    <div className="dark auth-canvas min-h-screen flex text-foreground">
+      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden">
+        <div className="auth-aura" aria-hidden="true" />
+        <div className="relative z-10 flex w-full flex-col justify-center gap-8 px-12 xl:px-16">
+          <img src={oslrWordmark} alt="Oslr" className="h-6 w-fit" />
+          <div className="space-y-3">
+            <h2 className="font-display text-4xl xl:text-5xl font-bold leading-[1.05] tracking-tight">
+              Over 5 million<br /><span className="text-primary">clinical profiles.</span>
+            </h2>
+            <p className="max-w-md text-base text-muted-foreground">Healthcare sourcing built on clinical depth, not generic filters.</p>
           </div>
 
-          <h2 className="text-3xl xl:text-4xl font-bold font-display text-white leading-tight mb-3">
-            Smarter{" "}
-            <span className="bg-gradient-to-r from-primary via-emerald-400 to-teal-400 bg-clip-text text-transparent">
-              healthcare talent sourcing
-            </span>
-          </h2>
-          <p className="text-[hsl(213,31%,70%)] text-base mb-10 max-w-md">
-            The modern recruiting platform built for healthcare staffing teams. Find nurses, doctors, and specialists with AI-powered search.
-          </p>
+          <div className="auth-glass max-w-lg rounded-2xl p-5">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Knows where they are in training</p>
+            <div className="mt-4 flex items-center">
+              {["PGY-1", "PGY-3", "PGY-5", "Chief", "Fellow", "Attending"].map((s, i, a) => (
+                <div key={s} className="flex flex-1 items-center last:flex-none">
+                  <span className={`auth-step ${i === a.length - 1 ? "auth-step-on" : ""}`}>{s}</span>
+                  {i < a.length - 1 && <span className="auth-rail" aria-hidden="true" />}
+                </div>
+              ))}
+            </div>
+            <p className="mt-4 text-sm text-muted-foreground">Residency and fellowship are never counted as years in practice.</p>
+          </div>
 
-          <div className="space-y-5">
-            {features.map((f) => (
-              <div key={f.title} className="flex items-start gap-3.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[hsl(222,47%,18%)] border border-[hsl(222,30%,22%)]">
-                  <f.icon className="h-4 w-4 text-primary" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-white">{f.title}</p>
-                  <p className="text-xs text-[hsl(213,31%,55%)] mt-0.5">{f.desc}</p>
-                </div>
-              </div>
-            ))}
+          <div className="grid max-w-lg grid-cols-2 gap-3">
+            <div className="auth-glass rounded-2xl p-4">
+              <Clock className="h-4 w-4 text-primary" />
+              <p className="mt-3 text-sm font-semibold">Hours of sourcing back</p>
+              <p className="mt-1 text-xs text-muted-foreground">Describe the clinician in plain words. Skip the directories and spreadsheets.</p>
+            </div>
+            <div className="auth-glass rounded-2xl p-4">
+              <Stethoscope className="h-4 w-4 text-primary" />
+              <p className="mt-3 text-sm font-semibold">Speaks clinical</p>
+              <p className="mt-1 text-xs text-muted-foreground">Specialties, subspecialties, CRNAs, charge nurses and unit leaders. Clinical roles only.</p>
+            </div>
           </div>
         </div>
       </div>
@@ -278,7 +267,7 @@ export default function Auth() {
             </Card>
           ) : <>
           {!SIGNUPS_DISABLED && (
-            <div className="mb-4 grid grid-cols-2 rounded-xl border border-border bg-muted/40 p-1" role="tablist">
+            <div className="auth-glass mb-4 grid grid-cols-2 rounded-full p-1" role="tablist">
               {[{ v: false, l: "Sign in" }, { v: true, l: "Create account" }].map((t) => (
                 <button
                   key={t.l}
@@ -287,14 +276,14 @@ export default function Auth() {
                   aria-selected={isSignUp === t.v}
                   disabled={loading}
                   onClick={() => { setIsSignUp(t.v); setAuthError(null); }}
-                  className={`h-11 rounded-lg text-base font-semibold transition-colors ${isSignUp === t.v ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}
+                  className={`auth-seg h-10 rounded-full text-sm font-semibold ${isSignUp === t.v ? "auth-seg-on" : "text-muted-foreground hover:text-foreground"}`}
                 >
                   {t.l}
                 </button>
               ))}
             </div>
           )}
-          <Card className="shadow-lg border-border/60">
+          <Card className="auth-glass rounded-2xl border-0">
             <CardHeader className="text-center pb-4">
               <CardTitle className="font-display text-xl">{isSignUp ? "Create an account" : "Welcome back"}</CardTitle>
               <CardDescription className="text-xs">
@@ -315,7 +304,7 @@ export default function Auth() {
                       placeholder="Dr. Jane Smith"
                       required
                       autoComplete="name"
-                      className="h-11 text-base"
+                      className="auth-input h-11 text-base"
                     />
                   </div>
                 )}
@@ -329,7 +318,7 @@ export default function Auth() {
                     placeholder="you@hospital.com"
                     required
                     autoComplete="email"
-                    className="h-11 text-base"
+                    className="auth-input h-11 text-base"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -367,7 +356,7 @@ export default function Auth() {
                       minLength={6}
                       required
                       autoComplete={isSignUp ? "new-password" : "current-password"}
-                      className="h-11 pr-16 text-base"
+                      className="auth-input h-11 pr-16 text-base"
                     />
                     <button
                       type="button"
@@ -412,14 +401,14 @@ export default function Auth() {
                     );
                   })()}
                 </div>
-                <Button type="submit" className="w-full h-11 text-base" disabled={loading}>
+                <Button type="submit" className="auth-cta w-full h-11 rounded-full text-base font-semibold" disabled={loading}>
                   {loading ? "Loading..." : isSignUp ? "Create account" : "Sign in"}
                 </Button>
               </form>
               <div className="my-4 flex items-center gap-3 text-xs text-muted-foreground">
                 <div className="h-px flex-1 bg-border" />or<div className="h-px flex-1 bg-border" />
               </div>
-              <Button type="button" variant="outline" className="google-sign-in w-full h-11" onClick={handleGoogle} disabled={loading}>
+              <Button type="button" variant="outline" className="google-sign-in w-full h-11 rounded-full" onClick={handleGoogle} disabled={loading}>
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" className="shrink-0" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>
                 Continue with Google
               </Button>

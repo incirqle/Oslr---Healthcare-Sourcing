@@ -489,3 +489,29 @@ body:has(.oslr-public-loading) {
   .onb-step { animation: agent-fade 200ms ease both; }
   .onb-card, .onb-card:active { transform: none; }
 }
+
+/* Sign-in / sign-up: true black canvas with obsidian glass. */
+.auth-canvas { background: hsl(var(--auth-black)); --auth-black: 180 5% 4%; }
+.auth-aura { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(60% 50% at 20% 30%, hsl(var(--primary) / 0.10), transparent 70%),
+              radial-gradient(40% 40% at 80% 90%, hsl(var(--primary) / 0.06), transparent 70%); }
+.auth-glass { background: linear-gradient(180deg, hsl(0 0% 100% / 0.05), hsl(0 0% 100% / 0.02));
+  border: 1px solid hsl(0 0% 100% / 0.09);
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.08), 0 20px 40px -20px hsl(0 0% 0% / 0.8);
+  -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%); }
+.auth-input { background: hsl(0 0% 100% / 0.04); border-color: hsl(0 0% 100% / 0.1); }
+.auth-input:focus-visible { border-color: hsl(var(--primary) / 0.6); --tw-ring-color: hsl(var(--primary) / 0.25); }
+.auth-cta { color: hsl(var(--primary-foreground));
+  background: linear-gradient(180deg, hsl(var(--primary-glow) / 0.35), transparent 60%), hsl(var(--primary));
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.45), 0 6px 20px -6px hsl(var(--primary) / 0.55);
+  transition: transform 160ms var(--ease-out-strong), filter 160ms ease; }
+.auth-cta:active { transform: scale(0.98); transition-duration: 100ms; }
+.auth-seg { transition: background-color 200ms ease, color 200ms ease; }
+.auth-seg-on { color: hsl(var(--foreground)); background: hsl(0 0% 100% / 0.12);
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.14), 0 2px 8px hsl(0 0% 0% / 0.4); }
+.auth-step { white-space: nowrap; border-radius: 9999px; padding: 4px 10px; font-size: 12px; font-weight: 600;
+  color: hsl(var(--muted-foreground)); border: 1px solid hsl(0 0% 100% / 0.1); background: hsl(0 0% 100% / 0.03); }
+.auth-step-on { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-color: transparent; }
+.auth-rail { flex: 1; height: 1px; margin: 0 4px; background: linear-gradient(90deg, hsl(0 0% 100% / 0.12), hsl(var(--primary) / 0.4)); }
+@media (hover: hover) and (pointer: fine) { .auth-cta:hover { filter: brightness(1.06); } }
+@media (prefers-reduced-motion: reduce) { .auth-cta:active { transform: none; } }
