@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { lovable } from "@/integrations/lovable/index";
 import { describeAuthError } from "@/lib/auth-errors";
 import { useAuth } from "@/hooks/useAuth";
+import { authReturnUrl, clearPendingInvite, describeOAuthFailure, isObfuscatedDuplicate, pendingInvite, readAuthCallbackError, rememberInvite } from "@/lib/auth-flow";
 
 const features = [
   { icon: Search, title: "AI-Powered Search", desc: "Find healthcare professionals with natural language queries" },
@@ -22,7 +23,7 @@ const features = [
 
 export default function Auth() {
   const [searchParams] = useSearchParams();
-  const inviteToken = searchParams.get("invite");
+  const inviteToken = searchParams.get("invite") || pendingInvite();
   const SIGNUPS_DISABLED = false;
   const [isSignUp, setIsSignUp] = useState(searchParams.get("mode") === "signup" || !!inviteToken);
   const [email, setEmail] = useState("");
@@ -33,60 +34,100 @@ export default function Auth() {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
   const [inviteInfo, setInviteInfo] = useState<{ email: string; companyName: string } | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [inviteRetry, setInviteRetry] = useState(0);
+  const accepting = useRef<string | null>(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const failure = readAuthCallbackError(window.location.href);
+    if (!failure) return;
+    setAuthError(failure.message);
+    window.history.replaceState(window.history.state, "", failure.cleanUrl);
+  }, []);
 
   // Resolve invite token through a locked-down lookup: it reveals only the
   // invited email and team name for that exact token.
   useEffect(() => {
     if (!inviteToken) return;
+    rememberInvite(inviteToken);
+    let cancelled = false;
     (async () => {
-      const { data } = await supabase.rpc("get_invite_by_token", { _token: inviteToken });
-      const invite = Array.isArray(data) ? data[0] : null;
-      if (!invite || invite.accepted) return;
-      setInviteInfo({ email: invite.email, companyName: invite.company_name ?? "your team" });
-      setEmail(invite.email);
+      try {
+        const { data, error } = await supabase.rpc("get_invite_by_token", { _token: inviteToken });
+        if (cancelled) return;
+        const invite = Array.isArray(data) ? data[0] : null;
+        if (error) { setAuthError("We couldn't load your invitation. Please try again shortly."); return; }
+        if (!invite || invite.accepted) { setAuthError("This invitation is no longer available. Ask your team admin for a new link, or sign in to your existing account."); return; }
+        setInviteInfo({ email: invite.email, companyName: invite.company_name ?? "your team" });
+        setEmail(invite.email);
+      } catch {
+        if (!cancelled) setAuthError("We couldn't load your invitation. Please try again shortly.");
+      }
     })();
+    return () => { cancelled = true; };
   }, [inviteToken]);
 
   // Already signed in (including the return trip from Google): go into the app.
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, signOut } = useAuth();
   useEffect(() => {
     if (authLoading || !user) return;
-    const pending = inviteToken || sessionStorage.getItem("oslr-pending-invite");
+    const pending = inviteToken;
     if (!pending) { navigate("/dashboard", { replace: true }); return; }
-    supabase.rpc("accept_workspace_invite", { _token: pending }).then(({ error }) => {
-      sessionStorage.removeItem("oslr-pending-invite");
-      if (error) { toast.error(error.message); return; }
-      window.location.assign("/settings?tab=team");
-    });
-  }, [user, authLoading, navigate, inviteToken]);
+    const key = `${user.id}:${pending}:${inviteRetry}`;
+    if (accepting.current === key) return;
+    accepting.current = key;
+    setInviteError(null);
+    setLoading(true);
+    (async () => {
+      try {
+        const { error } = await supabase.rpc("accept_workspace_invite", { _token: pending });
+        if (error) { setInviteError(error.message); return; }
+        clearPendingInvite();
+        window.location.assign("/settings?tab=team");
+      } catch {
+        setInviteError("We couldn't join your team just now. Your invitation is saved; please try again.");
+      } finally { setLoading(false); }
+    })();
+  }, [user?.id, authLoading, navigate, inviteToken, inviteRetry]);
 
   const handleGoogle = async () => {
     setLoading(true);
-    if (inviteToken) sessionStorage.setItem("oslr-pending-invite", inviteToken);
-    const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: `${window.location.origin}/auth`,
-    });
-    if (result.error) {
-      toast.error(result.error.message ?? "Google sign-in failed");
+    setAuthError(null);
+    if (inviteToken) rememberInvite(inviteToken);
+    try {
+      const result = await lovable.auth.signInWithOAuth("google", {
+        redirect_uri: authReturnUrl(window.location.origin, inviteToken),
+      });
+      if (result.error) {
+        setAuthError(describeOAuthFailure(result.error.message ?? "unknown"));
+        return;
+      }
+      // AuthProvider owns navigation after the session is established. Both tabs
+      // deliberately use this same call: Google handles existing and new users.
+      if (result.redirected) return;
+    } catch {
+      setAuthError("Google sign-in couldn't connect. Please check your connection and try again.");
+    } finally {
       setLoading(false);
-      return;
     }
-    if (result.redirected) return;
-    if (!inviteToken) navigate("/dashboard");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setAuthError(null);
+    const normalizedEmail = email.trim();
+    if (inviteToken) rememberInvite(inviteToken);
 
     try {
       if (isSignUp) {
-        const { error } = await supabase.auth.signUp({
-          email,
+        const { data, error } = await supabase.auth.signUp({
+          email: normalizedEmail,
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/auth`,
+            emailRedirectTo: authReturnUrl(window.location.origin, inviteToken),
             data: {
               full_name: fullName,
               ...(inviteToken ? { invite_token: inviteToken } : {}),
@@ -94,15 +135,19 @@ export default function Auth() {
           },
         });
         if (error) throw error;
-        setSentTo(email);
+        if (isObfuscatedDuplicate(data.user, data.session)) {
+          setIsSignUp(false);
+          setAuthError("If you already have an account with this email, sign in or continue with Google if that's how you joined. Otherwise, check your inbox for a confirmation link.");
+          return;
+        }
+        if (!data.session) setSentTo(normalizedEmail);
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
         if (error) throw error;
-        if (!inviteToken) navigate("/dashboard");
       }
-    } catch (error: any) {
-      const advice = describeAuthError(String(error?.message ?? ""), password.length);
-      toast.error(advice.message);
+    } catch (error: unknown) {
+      const advice = describeAuthError(error instanceof Error ? error.message : "We couldn't connect. Please try again.", password.length);
+      setAuthError(advice.message);
       if (advice.showSignIn) setIsSignUp(false);
     } finally {
       setLoading(false);
@@ -135,10 +180,12 @@ export default function Auth() {
               disabled={resending}
               onClick={async () => {
                 setResending(true);
-                const { error } = await supabase.auth.resend({ type: "signup", email: sentTo, options: { emailRedirectTo: `${window.location.origin}/auth` } });
-                setResending(false);
-                if (error) toast.error("We couldn't resend just now. Please wait a minute and try again.");
-                else toast.success("Sent again. Check your inbox.");
+                try {
+                  const { error } = await supabase.auth.resend({ type: "signup", email: sentTo, options: { emailRedirectTo: authReturnUrl(window.location.origin, inviteToken) } });
+                  if (error) toast.error("We couldn't resend just now. Please wait a minute and try again.");
+                  else toast.success("Sent again. Check your inbox.");
+                } catch { toast.error("We couldn't resend just now. Please try again."); }
+                finally { setResending(false); }
               }}
             >
               {resending ? "Sending..." : "Resend confirmation email"}
@@ -216,6 +263,20 @@ export default function Auth() {
             </div>
           )}
 
+          {authError && <div role="alert" className="mb-4 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-foreground">{authError}</div>}
+          {user && inviteToken ? (
+            <Card className="border-border/60 shadow-lg">
+              <CardHeader><CardTitle className="text-xl">Join your team</CardTitle><CardDescription>Signed in as {user.email}</CardDescription></CardHeader>
+              <CardContent className="space-y-3">
+                {inviteError ? <>
+                  <p role="alert" className="text-sm text-foreground">{inviteError}</p>
+                  <Button className="w-full" onClick={() => setInviteRetry((n) => n + 1)} disabled={loading}>Try joining again</Button>
+                  <Button variant="outline" className="w-full" onClick={async () => { await signOut(); accepting.current = null; setInviteError(null); }}>Use a different account</Button>
+                  <Button variant="ghost" className="w-full" onClick={() => { clearPendingInvite(); navigate("/dashboard", { replace: true }); }}>Continue without joining</Button>
+                </> : <p role="status" className="text-sm text-muted-foreground">Joining your team…</p>}
+              </CardContent>
+            </Card>
+          ) : <>
           {!SIGNUPS_DISABLED && (
             <div className="mb-4 grid grid-cols-2 rounded-xl border border-border bg-muted/40 p-1" role="tablist">
               {[{ v: false, l: "Sign in" }, { v: true, l: "Create account" }].map((t) => (
@@ -224,7 +285,8 @@ export default function Auth() {
                   type="button"
                   role="tab"
                   aria-selected={isSignUp === t.v}
-                  onClick={() => setIsSignUp(t.v)}
+                  disabled={loading}
+                  onClick={() => { setIsSignUp(t.v); setAuthError(null); }}
                   className={`h-11 rounded-lg text-base font-semibold transition-colors ${isSignUp === t.v ? "bg-primary text-primary-foreground shadow" : "text-muted-foreground hover:text-foreground"}`}
                 >
                   {t.l}
@@ -252,6 +314,7 @@ export default function Auth() {
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="Dr. Jane Smith"
                       required
+                      autoComplete="name"
                       className="h-11 text-base"
                     />
                   </div>
@@ -265,6 +328,7 @@ export default function Auth() {
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@hospital.com"
                     required
+                    autoComplete="email"
                     className="h-11 text-base"
                   />
                 </div>
@@ -280,11 +344,13 @@ export default function Auth() {
                             document.getElementById("email")?.focus();
                             return toast("Type your email above, then tap \"Forgot password?\" again.");
                           }
-                          const { error } = await supabase.auth.resetPasswordForEmail(email, {
-                            redirectTo: `${window.location.origin}/reset-password`,
-                          });
-                          if (error) return toast.error(error.message);
-                          toast.success("Check your email for a link to reset your password.");
+                          try {
+                            const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+                              redirectTo: `${window.location.origin}/reset-password`,
+                            });
+                            if (error) { setAuthError(describeAuthError(error.message, 0).message); return; }
+                            toast.success("Check your email for a link to reset your password.");
+                          } catch { setAuthError("We couldn't send your reset link. Please check your connection and try again."); }
                         }}
                       >
                         Forgot password?
@@ -300,6 +366,7 @@ export default function Auth() {
                       placeholder={isSignUp ? "At least 6 characters" : "Your password"}
                       minLength={6}
                       required
+                      autoComplete={isSignUp ? "new-password" : "current-password"}
                       className="h-11 pr-16 text-base"
                     />
                     <button
@@ -352,8 +419,8 @@ export default function Auth() {
               <div className="my-4 flex items-center gap-3 text-xs text-muted-foreground">
                 <div className="h-px flex-1 bg-border" />or<div className="h-px flex-1 bg-border" />
               </div>
-              <Button type="button" variant="outline" className="w-full h-11 text-base" onClick={handleGoogle} disabled={loading}>
-                <svg className="h-4 w-4 mr-2" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.18a11 11 0 0 0 0 9.88l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15A11 11 0 0 0 2.18 7.06l3.66 2.84C6.71 7.3 9.14 5.38 12 5.38z"/></svg>
+              <Button type="button" variant="outline" className="google-sign-in w-full h-11" onClick={handleGoogle} disabled={loading}>
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" className="shrink-0" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>
                 Continue with Google
               </Button>
               <p className="mt-3 text-center text-xs text-muted-foreground">
@@ -376,6 +443,7 @@ export default function Auth() {
               </div>
             </CardContent>
           </Card>
+          </>}
         </div>
       </div>
     </div>

@@ -275,6 +275,26 @@ body:has(.oslr-public-loading) {
 }
 
 @layer components {
+  .google-sign-in {
+    --google-background: 0 0% 100%;
+    --google-border: 140 1% 46%;
+    --google-foreground: 0 0% 12%;
+    background-color: hsl(var(--google-background));
+    border: 1px solid hsl(var(--google-border));
+    color: hsl(var(--google-foreground));
+    gap: 10px;
+    padding-inline: 12px;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+  }
+  .dark .google-sign-in {
+    --google-background: 240 3% 8%;
+    --google-border: 140 1% 56%;
+    --google-foreground: 0 0% 89%;
+  }
+  .google-sign-in:hover { background-color: hsl(var(--google-background)); }
+
   .avatar-tone-0 {
     background-color: hsl(var(--avatar-0-bg));
     color: hsl(var(--avatar-0-text));
