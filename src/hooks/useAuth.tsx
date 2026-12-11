@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, ReactNode } from "react";
 import { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -27,6 +27,8 @@ async function clearLocalLogin() {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const currentUserId = useRef<string | null>(null);
+  useEffect(() => { currentUserId.current = session?.user.id ?? null; }, [session]);
 
   useEffect(() => {
     let disposed = false;
@@ -55,7 +57,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event === "INITIAL_SESSION") return; // Initial load is verified below.
       const version = ++revision;
       if (!candidate) { setSession(null); setLoading(false); return; }
-      setLoading(true);
+      // A token refresh for the same person (e.g. coming back to the tab) must not
+      // blank the app: that unmounts open pages and loses search results.
+      if (currentUserId.current !== candidate.user.id) setLoading(true);
       // Do not call another auth method inside the SDK's locked event callback.
       const timer = setTimeout(() => {
         timers.delete(timer);

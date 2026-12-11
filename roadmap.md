@@ -71,3 +71,6 @@
 - [x] Agent Approved tab: one-click bulk contact lookup (work/personal/phone), drop Open project + Copy emails; goal-reached end state; block approvals past goal.
 - [x] New-account onboarding before plans: organization → its recent doctor/nursing roles (or "Is there a role you'd like us to help fill first?" when none) → two nearby clinicians with headshot and workplace logo, no area counts → staged project. Test page at /testing/onboarding (real lookups, nothing saved, lookup panel). Verified Denver Health, OrthoVirginia and a no-roles practice on desktop and phone; 7 rule tests pass. Not published.
 - [x] Rebuild signup journey: role, who they hire for, where they work, what they hire, open roles to fill, buildup, "Let's see the results" reveal, Pro-first plan screen with Back; white high-gloss look matching the sign-up page; Oslr wordmark everywhere; answers saved. Walked through as a test account on laptop and phone; 14 tests pass. Not published.
+
+- [x] Search: show Saved on people already in the project (id type fix)
+- [x] Search: results stay when returning from LinkedIn (no blank reload on sign-in refresh)

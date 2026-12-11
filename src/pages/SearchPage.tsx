@@ -324,7 +324,7 @@ export default function SearchPage() {
   const savedIds = new Set(
     candidates
       .filter((c) =>
-        savedPersonIds.has(c.id) ||
+        savedPersonIds.has(String(c.id)) ||
         (!!c.linkedin_url && savedLinkedin.has(normLinkedin(c.linkedin_url)))
       )
       .map((c) => c.id),
@@ -500,7 +500,8 @@ export default function SearchPage() {
     setCantCheck(((Array.isArray(data.cant_check) ? data.cant_check : []) as Array<Record<string, any>>)
       .filter((c) => c?.id).map((c) => ({ id: String(c.id), label: String(c.label ?? c.id) })));
     const mapRow = (r: Record<string, any>): Candidate => ({
-      id: r.id,
+      // The engine sends numeric ids; saved rows store them as text.
+      id: String(r.id),
       full_name: r.full_name || "",
       title: r.job_title || null,
       current_employer: r.job_company_name || null,
@@ -1069,7 +1070,7 @@ export default function SearchPage() {
         savedContactId={
           drawerCandidate
             ? existingCandidates.find((c) =>
-                c.person_id === drawerCandidate.id ||
+                c.person_id === String(drawerCandidate.id) ||
                 (!!drawerCandidate.linkedin_url && normLinkedin(c.linkedin_url) === normLinkedin(drawerCandidate.linkedin_url)),
               )?.id ?? null
             : null
