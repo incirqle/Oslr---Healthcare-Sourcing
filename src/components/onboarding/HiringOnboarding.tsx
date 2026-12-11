@@ -3,6 +3,8 @@ import { ArrowLeft, ArrowRight, Building2, Check, MapPin, Search, Sparkles, Stet
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/useAuth";
+import oslrLogo from "@/assets/oslr-logo.svg";
 import {
   FAMILY_LABEL, findClinicalJobs, previewClinicians,
   type DiscoveredCompany, type DiscoveredJob, type DiscoveryDebug, type PreviewPerson,
@@ -11,7 +13,7 @@ import {
 export interface OnboardingResult { company: DiscoveredCompany | null; companyInput: string; role: string; location: string | null; fromJob: boolean }
 export interface DebugEntry { step: string; request: Record<string, unknown>; debug?: DiscoveryDebug; error?: string; at: number }
 
-type Step = "org" | "jobs" | "ask" | "preview";
+type Step = "hello" | "name" | "org" | "jobs" | "ask" | "preview";
 
 const QUICK_ROLES = ["Physician", "Surgeon", "CRNA", "Nurse practitioner", "Physician assistant", "Registered nurse"];
 
@@ -44,7 +46,11 @@ export function HiringOnboarding({ onDone, onSkip, onDebug, finishLabel = "Set u
   onDebug?: (e: DebugEntry) => void;
   finishLabel?: string;
 }) {
-  const [step, setStep] = useState<Step>("org");
+  const { user } = useAuth();
+  const metaName = String(user?.user_metadata?.full_name ?? user?.user_metadata?.name ?? "").trim();
+  const [step, setStep] = useState<Step>("hello");
+  const [fullName, setFullName] = useState(metaName);
+  const first = fullName.trim().split(/\s+/)[0] ?? "";
   const [companyInput, setCompanyInput] = useState("");
   const [company, setCompany] = useState<DiscoveredCompany | null>(null);
   const [jobs, setJobs] = useState<DiscoveredJob[]>([]);
@@ -59,8 +65,8 @@ export function HiringOnboarding({ onDone, onSkip, onDebug, finishLabel = "Set u
 
   useEffect(() => { if (step === "ask") roleRef.current?.focus(); }, [step]);
 
-  const order: Step[] = ["org", "jobs", "preview"];
-  const progress = step === "org" ? 1 : step === "preview" ? 3 : 2;
+  const TOTAL = 4;
+  const progress = step === "hello" || step === "name" ? 1 : step === "org" ? 2 : step === "preview" ? 4 : 3;
 
   const lookUp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,31 +118,31 @@ export function HiringOnboarding({ onDone, onSkip, onDebug, finishLabel = "Set u
     setError(null);
     if (step === "preview") setStep(fromJob ? "jobs" : "ask");
     else if (step === "ask") setStep(jobs.length ? "jobs" : "org");
+    else if (step === "org") setStep("name");
+    else if (step === "name") setStep("hello");
     else setStep("org");
   };
 
   const pills: { label: string; icon: JSX.Element }[] = [];
-  if (step !== "org" && (company || companyInput)) pills.push({ label: company?.name ?? companyInput, icon: <Building2 className="h-3.5 w-3.5" /> });
+  if (fullName.trim() && step !== "hello" && step !== "name") pills.push({ label: fullName.trim(), icon: <Sparkles className="h-3.5 w-3.5" /> });
+  if (step !== "org" && step !== "hello" && step !== "name" && (company || companyInput)) pills.push({ label: company?.name ?? companyInput, icon: <Building2 className="h-3.5 w-3.5" /> });
   if (step === "preview" && role) pills.push({ label: role, icon: <Stethoscope className="h-3.5 w-3.5" /> });
   if (step === "preview" && location) pills.push({ label: location, icon: <MapPin className="h-3.5 w-3.5" /> });
 
   return (
-    <div className="flex min-h-full w-full flex-col items-center px-5 py-10 sm:py-16">
-      <div className="w-full max-w-xl">
-        <div className="mb-8 flex items-center justify-between gap-4">
-          <span className="font-heading text-lg font-semibold tracking-tight">Oslr</span>
-          <div className="onb-progress flex flex-1 max-w-[180px] gap-1.5" aria-label={`Step ${progress} of 3`}>
-            {order.map((_, i) => (
-              <div key={i} className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
-                <span className="block h-full w-full bg-primary" style={{ transform: `scaleX(${i < progress ? 1 : 0})` }} />
-              </div>
-            ))}
-          </div>
-          {onSkip ? <button onClick={onSkip} className="text-sm text-muted-foreground hover:text-foreground">Skip</button> : <span />}
+    <div className="onb-stage relative flex min-h-screen w-full flex-col items-center justify-center px-4 py-20">
+      <img src={oslrLogo} alt="Oslr" className="absolute left-1/2 top-6 h-10 w-10 -translate-x-1/2 rounded-xl shadow-md" />
+      {onSkip && <button onClick={onSkip} className="absolute right-6 top-6 text-sm text-muted-foreground hover:text-foreground sm:right-8 sm:top-7">Skip</button>}
+      <div className="onb-modal relative w-full max-w-3xl overflow-hidden rounded-[28px] border border-border/70 bg-card">
+        <div className="absolute inset-x-0 top-0 h-[3px] bg-muted/60" aria-label={`Step ${progress} of ${TOTAL}`}>
+          <span className="onb-bar block h-full bg-primary" style={{ transform: `scaleX(${progress / TOTAL})` }} />
         </div>
-
+        <div className="absolute right-7 top-6 font-mono text-xs tracking-wider text-muted-foreground">
+          0{progress} <span className="opacity-40">/</span> 0{TOTAL}
+        </div>
+        <div className="flex min-h-[560px] flex-col px-6 pb-8 pt-16 sm:px-16">
         {pills.length > 0 && (
-          <div className="mb-6 flex flex-wrap gap-2">
+          <div className="mb-4 flex flex-wrap gap-2">
             {pills.map((p) => (
               <span key={p.label} className="onb-pill inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground">
                 {p.icon}{p.label}
@@ -145,16 +151,30 @@ export function HiringOnboarding({ onDone, onSkip, onDebug, finishLabel = "Set u
           </div>
         )}
 
+        <div className="flex flex-1 flex-col justify-center py-6">
         {busy ? (
           <div className="onb-step flex flex-col items-center gap-4 py-20 text-center" role="status">
             <div className="h-9 w-9 animate-spin rounded-full border-[3px] border-primary border-t-transparent" />
             <p className="text-sm text-muted-foreground">{busy}</p>
           </div>
+        ) : step === "hello" ? (
+          <div key="hello" className="onb-step space-y-6">
+            <h1 className="font-heading text-4xl font-semibold tracking-tight sm:text-5xl">Hi{first ? <span className="onb-accent">, {first}</span> : ""}. Let's fill your next clinical role.</h1>
+            <p className="max-w-lg text-muted-foreground">Tell us a little bit about yourself and where you're hiring. We'll find your open doctor and nursing roles and show you who fits.</p>
+            <Button size="lg" className="press rounded-xl" onClick={() => setStep(first ? "org" : "name")}>Start <ArrowRight className="ml-1 h-4 w-4" /></Button>
+          </div>
+        ) : step === "name" ? (
+          <form key="name" onSubmit={(e) => { e.preventDefault(); if (fullName.trim()) setStep("org"); }} className="onb-step space-y-6">
+            <h1 className="font-heading text-4xl font-semibold tracking-tight">Hey there, tell us a little bit about yourself.</h1>
+            <p className="text-muted-foreground">First, what's your name?</p>
+            <Input autoFocus value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Your full name" aria-label="Your name" className="h-14 rounded-2xl text-base" />
+            <Button type="submit" size="lg" className="press rounded-xl" disabled={!fullName.trim()}>Continue <ArrowRight className="ml-1 h-4 w-4" /></Button>
+          </form>
         ) : step === "org" ? (
           <form key="org" onSubmit={lookUp} className="onb-step space-y-6">
             <div className="space-y-2">
-              <h1 className="font-heading text-3xl font-semibold tracking-tight">Where are you hiring?</h1>
-              <p className="text-muted-foreground">Your hospital, health system or practice. We'll look for the clinical roles you have open.</p>
+              <h1 className="font-heading text-4xl font-semibold tracking-tight">Nice to meet you{first ? <>, <span className="onb-accent">{first}</span>.</> : "."} Where are you hiring?</h1>
+              <p className="text-muted-foreground">Tell us your hospital, health system or practice. We'll look for the clinical roles you have open.</p>
             </div>
             <div className="relative">
               <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -181,7 +201,7 @@ export function HiringOnboarding({ onDone, onSkip, onDebug, finishLabel = "Set u
               </div>
             </div>
             <div className="space-y-2">
-              <h1 className="font-heading text-3xl font-semibold tracking-tight">Want help filling one of these?</h1>
+              <h1 className="font-heading text-4xl font-semibold tracking-tight">Want help filling one of these?</h1>
               <p className="text-muted-foreground">Clinical roles {company.name} has posted recently. Pick one to start with.</p>
             </div>
             <div className="space-y-2.5">
@@ -208,7 +228,7 @@ export function HiringOnboarding({ onDone, onSkip, onDebug, finishLabel = "Set u
               </div>
             )}
             <div className="space-y-2">
-              <h1 className="font-heading text-3xl font-semibold tracking-tight">Is there a role you'd like us to help fill first?</h1>
+              <h1 className="font-heading text-4xl font-semibold tracking-tight">Is there a role you'd like us to help fill first?</h1>
               <p className="text-muted-foreground">Pick one or type it in your own words.</p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -233,7 +253,7 @@ export function HiringOnboarding({ onDone, onSkip, onDebug, finishLabel = "Set u
         ) : (
           <div key="preview" className="onb-step space-y-6">
             <div className="space-y-2">
-              <h1 className="font-heading text-3xl font-semibold tracking-tight">
+              <h1 className="font-heading text-4xl font-semibold tracking-tight">
                 {people.length ? "A first look at who's out there" : "We'll start the search for you"}
               </h1>
               <p className="text-muted-foreground">
@@ -277,6 +297,11 @@ export function HiringOnboarding({ onDone, onSkip, onDebug, finishLabel = "Set u
             </div>
           </div>
         )}
+        </div>
+        {step !== "hello" && !busy && (
+          <button onClick={back} className="inline-flex w-fit items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"><ArrowLeft className="h-3.5 w-3.5" /> Previous question</button>
+        )}
+        </div>
       </div>
     </div>
   );
