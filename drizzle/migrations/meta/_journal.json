@@ -225,6 +225,13 @@
       "when": 1795581068905,
       "tag": "0031_remove_uncorroborated_maimonides_web_domains",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797022845491,
+      "tag": "0032_pro_trial_code",
+      "breakpoints": true
     }
   ]
 }

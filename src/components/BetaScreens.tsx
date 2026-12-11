@@ -37,7 +37,7 @@ export function PaywallChoice({ onCheckout, onRedeemed, onSignOut }: { onCheckou
       ? "This code is available only for an invited email address. Ask the person who invited you to approve this email."
       : "That code couldn't be used right now. Try again.");
     if (!data) return toast.error("That code isn't valid.");
-    toast.success("Invite pass active. Enjoy 5 days on Oslr.");
+    toast.success(/^protrial/.test(code.replace(/[\s_-]+/g, "").toLowerCase()) ? "Pro trial active. Enjoy 7 days on the Pro plan." : "Invite pass active. Enjoy 5 days on Oslr.");
     onRedeemed();
   };
 
