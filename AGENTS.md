@@ -27,4 +27,4 @@
 - Project context resolves via `project-navigation.ts` with scoped routes. Why: consistent names and return paths.
 - Background jobs need the service key or cron token (`_shared/job-auth.ts`). Why: no outside triggers.
 - Prerender public marketing HTML; private pages stay SPA-only. Why: bots need content without JS.
-- Signup journey: steps and Back paths in `src/lib/signup-journey.ts`; plans render inside `HiringOnboarding` via `renderPlans`. Why: one flow, Back always works.
+- Signup steps/Back live in `lib/signup-journey.ts`; plans render in `HiringOnboarding`. Why: Back always works.
