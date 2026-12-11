@@ -9,7 +9,7 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { DEFAULT_SELECTION, PlanPicker, type PlanSelection } from "@/components/PlanPicker";
 import { OslrWordmark } from "@/components/brand/OslrWordmark";
 
-/** Plans step: Pro first, white gloss, Back to the results, sign out, invite codes. */
+/** Plans step: Starter left, Pro right and pre-selected, invite code always visible, Back to the results. */
 export function PaywallChoice({ onCheckout, onRedeemed, onSignOut, onBack, roleTitle, embedded = false }: {
   onCheckout: (sel: PlanSelection) => void; onRedeemed: () => void; onSignOut: () => void;
   onBack?: () => void; roleTitle?: string | null; embedded?: boolean;
