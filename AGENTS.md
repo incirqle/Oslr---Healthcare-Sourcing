@@ -24,7 +24,7 @@
 - Settings uses workspace-scoped queries, Stripe-backed price and invoice reads, and admin-only billing operations; invoice PDFs are proxied after customer ownership checks. Why: no invented prices or cross-workspace billing documents.
 - Member caps are calendar-month UTC guardrails on the shared pool, enforced by a credit-transaction trigger; contact debits and ledger entries use one atomic service-only RPC, while agent inserts roll back on cap rejection. Why: concurrent spending cannot bypass caps or lose credits on rejection.
 - Team invitations are admin-only, email-bound and reserve seats; authenticated acceptance refuses to move accounts with an active workspace. Why: links cannot grant another email workspace access or strand a working team.
-- AppLayout resolves project context via `project-navigation.ts`; project search, agents and sync use scoped routes, and agent detail resolves its parent. Why: names, destinations and return paths stay consistent.
-- Background jobs need the service key or cron job token (`_shared/job-auth.ts`). Why: no outside triggers.
-- Prerender public HTML from the marketing registry; private pages stay SPA-only. Why: bots need the actual page without JS.
-- The new-account journey (questions, buildup, reveal, plans) is one component, `onboarding/HiringOnboarding.tsx`, with step order and Back paths in `src/lib/signup-journey.ts` (tested); plans render inside it via `renderPlans` so Back always works, and answers persist to `signup_answers`. Why: one flow with no dead ends and one place that defines its order.
+- Project context resolves via `project-navigation.ts` with scoped routes. Why: consistent names and return paths.
+- Background jobs need the service key or cron token (`_shared/job-auth.ts`). Why: no outside triggers.
+- Prerender public marketing HTML; private pages stay SPA-only. Why: bots need content without JS.
+- Signup journey: steps and Back paths in `src/lib/signup-journey.ts`; plans render inside `HiringOnboarding` via `renderPlans`. Why: one flow, Back always works.
