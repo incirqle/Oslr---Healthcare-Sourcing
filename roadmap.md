@@ -74,3 +74,6 @@
 
 - [x] Search: show Saved on people already in the project (id type fix)
 - [x] Search: results stay when returning from LinkedIn (no blank reload on sign-in refresh)
+- [x] Delete Jeff Cole's old jeff@mergemedical.org sign-in and empty one-person Merge Medical workspace; verified zero remaining account, profile and workspace rows so he can sign up again.
+- [x] Add and verify self-service account deletion in Settings with typed confirmation, server-validated last-admin and active-billing safeguards, and one-person workspace cleanup. Deployed account-management; three disposable accounts deleted through the real button, desktop/phone layouts checked, final run had no browser/network errors, all test workspaces removed, 15 targeted tests passed and automatic build is clean.
+- [ ] Reattach Jeff's owner-approved unlimited access to his replacement Merge Medical workspace (blocked: he needs to sign up again first).

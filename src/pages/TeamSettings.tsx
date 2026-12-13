@@ -48,6 +48,7 @@ import { IntegrationsPanel } from "@/pages/Integrations";
 import { EmbeddedCheckoutDialog } from "@/components/EmbeddedCheckoutDialog";
 import { PlanComparison } from "@/components/settings/PlanComparison";
 import { UpgradeToProDialog } from "@/components/settings/UpgradeToProDialog";
+import { DeleteAccountPanel } from "@/components/settings/DeleteAccountPanel";
 import {
   billingRequest,
   canUpgradeToPro,
@@ -286,6 +287,8 @@ export default function TeamSettings() {
                       member={data.members.find((m) => m.user_id === user?.id)}
                       isAdmin={data.isAdmin}
                       companyId={companyId}
+                      memberCount={data.members.length}
+                      adminCount={data.members.filter((m) => m.role === "admin").length}
                       onSaved={invalidate}
                     />
                   )}
@@ -403,12 +406,16 @@ function General({
   member,
   isAdmin,
   companyId,
+  memberCount,
+  adminCount,
   onSaved,
 }: {
   name: string;
   member?: Member;
   isAdmin: boolean;
   companyId: string | null;
+  memberCount: number;
+  adminCount: number;
   onSaved: () => void;
 }) {
   const [workspace, setWorkspace] = useState(name);
@@ -524,6 +531,12 @@ function General({
           </Button>
         </div>
       </Section>
+      <DeleteAccountPanel
+        workspaceName={name}
+        memberCount={memberCount}
+        adminCount={adminCount}
+        isAdmin={isAdmin}
+      />
     </>
   );
 }
