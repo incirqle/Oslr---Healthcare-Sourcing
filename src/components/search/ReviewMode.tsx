@@ -3,6 +3,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, ListCollapse, ListPlus, Quote, 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { normalizeProfileText } from "@/lib/profile-text";
 import type { Candidate, CandidateCriterionResult, CriterionVerdict } from "./SearchResults";
 import { VerdictPill } from "./EngineDetails";
 import { faviconUrl, OrgLogo, PersonAvatar } from "./Avatars";
@@ -35,8 +36,8 @@ function profileSections(c: Candidate) {
   }
   const edu: Row[] = (Array.isArray(raw.education) ? raw.education : []).filter((e: Row) => e && (str(e.school_name) || (e.degrees ?? []).length));
   return {
-    headline: str(raw.headline) || null,
-    summary: str(raw.summary) || null,
+    headline: normalizeProfileText(raw.headline) || null,
+    summary: normalizeProfileText(raw.summary || c.summary) || null,
     roles,
     edu: edu.map((e, k) => ({ e, id: k < 4 ? `edu${k}` : null })),
     skills: (c.skills ?? []).filter(Boolean),
@@ -259,7 +260,7 @@ export function ReviewMode({
                             </div>
                           </div>
                         </Line>
-                        {str(e.summary) && <Line id={desc} className="ml-9"><p className="whitespace-pre-line text-xs text-foreground/85">{str(e.summary)}</p></Line>}
+                        {str(e.summary) && <Line id={desc} className="ml-9"><p className="whitespace-pre-line text-xs text-foreground/85">{normalizeProfileText(e.summary)}</p></Line>}
                       </div>
                     ))}
                     {sections.summary && <Line id="summary"><p className="text-xs text-muted-foreground">About</p><p className="whitespace-pre-line">{sections.summary}</p></Line>}

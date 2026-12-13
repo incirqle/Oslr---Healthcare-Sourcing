@@ -1,4 +1,5 @@
 import { normalizeDomain, resolveCompanyDomain } from "@/lib/company-domains";
+import { normalizeProfileText } from "@/lib/profile-text";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -247,7 +248,7 @@ export function normalizeExperience(candidate: CandidateDrawerProps["candidate"]
       logoDomain: extractDomain(entry.company?.website, entry.company?.linkedin_url),
       logoUrl: null,
       location: Array.isArray(entry.location_names) && entry.location_names.length > 0 ? entry.location_names[0] : null,
-      summary: typeof entry.summary === "string" ? entry.summary : null,
+      summary: normalizeProfileText(entry.summary) || null,
       salary: null,
     }));
   }
@@ -300,7 +301,7 @@ export function normalizeExperience(candidate: CandidateDrawerProps["candidate"]
       : Array.isArray(entry.location_names) && typeof entry.location_names[0] === "string"
         ? (entry.location_names[0] as string)
         : null,
-    summary: typeof entry.summary === "string" ? entry.summary : null,
+    summary: normalizeProfileText(entry.summary) || null,
     salary: null,
   }));
 }
@@ -312,7 +313,7 @@ function educationDetails(entry: Record<string, unknown>): string | null {
   const parts: string[] = [];
   for (const key of ["summary", "description", "activities_and_societies", "activities", "societies", "grade", "notes"]) {
     const v = entry[key];
-    const t = Array.isArray(v) ? v.filter((x) => typeof x === "string").join(", ") : typeof v === "string" ? v : "";
+    const t = normalizeProfileText(Array.isArray(v) ? v.filter((x) => typeof x === "string").join(", ") : v);
     if (t.trim() && !parts.includes(t.trim())) parts.push(key.startsWith("activit") || key === "societies" ? `Activities: ${t.trim()}` : key === "grade" ? `Grade: ${t.trim()}` : t.trim());
   }
   return parts.length ? parts.join("\n") : null;
@@ -703,7 +704,7 @@ export function CandidateDrawer({
     const s = enriched?.summary
       || candidate?.summary
       || (candidate?.raw?.summary as string | undefined);
-    return typeof s === "string" && s.trim() ? s.trim() : null;
+    return normalizeProfileText(s) || null;
   }, [enriched?.summary, candidate?.summary, candidate?.raw]);
 
   function tenureMonths(start: string | null, end: string | null): number {
@@ -1076,8 +1077,8 @@ export function CandidateDrawer({
                       <div className="h-3.5 w-3/4 animate-pulse rounded bg-ui-border-light" />
                     </div>
                   ) : (
-                    <p className="text-[14px] leading-6 text-ui-text-secondary">
-                      {aiSummary ? highlightText(aiSummary, highlightTerms) : "Summary not available."}
+                    <p className="whitespace-pre-line break-words text-[14px] leading-6 text-ui-text-secondary">
+                      {aiSummary ? highlightText(normalizeProfileText(aiSummary), highlightTerms) : "Summary not available."}
                     </p>
                   )}
                 </div>

@@ -7,6 +7,7 @@
 import type { Candidate } from "@/components/search/SearchResults";
 import type { ProjectCandidate } from "@/types/project";
 import { toTitleCase } from "@/components/search/candidate-ui";
+import { normalizeProfileText } from "@/lib/profile-text";
 
 export type AnyCandidate = Candidate | ProjectCandidate | Record<string, unknown>;
 
@@ -182,7 +183,7 @@ function extractRawExperience(raw: Record<string, unknown> | undefined): Dossier
       startDate: asString(entry.start_date ?? entry.job_start_date) || null,
       endDate: asString(entry.end_date ?? entry.job_end_date) || null,
       isCurrent: Boolean(entry.is_current ?? entry.is_primary ?? !entry.end_date),
-      summary: asString(entry.summary),
+      summary: normalizeProfileText(entry.summary),
       location: typeof entry.location === "string" ? entry.location : asString(asArray<string>(entry.location_names)[0]),
     };
   }).filter((entry) => {
@@ -197,7 +198,7 @@ function educationSummary(entry: Record<string, unknown>): string {
   const parts: string[] = [];
   for (const key of ["summary", "description", "activities_and_societies", "activities", "societies", "grade", "notes"]) {
     const value = entry[key];
-    const text = Array.isArray(value) ? value.filter((x): x is string => typeof x === "string").join(", ") : asString(value);
+    const text = normalizeProfileText(Array.isArray(value) ? value.filter((x): x is string => typeof x === "string").join(", ") : value);
     if (!text.trim() || parts.includes(text.trim())) continue;
     parts.push(key.startsWith("activit") || key === "societies" ? `Activities: ${text.trim()}` : key === "grade" ? `Grade: ${text.trim()}` : text.trim());
   }
@@ -429,8 +430,8 @@ export function toDossier(c: AnyCandidate): Dossier {
     workEmail: emails.work,
     personalEmail: emails.personal,
     phone: pickPhones(c),
-    headline: asString(raw.headline),
-    summary: asString(raw.summary) || asString((c as Candidate).summary),
+    headline: normalizeProfileText(raw.headline),
+    summary: normalizeProfileText(raw.summary) || normalizeProfileText((c as Candidate).summary),
     interests,
     yearsExperience: totalYears > 0 ? `${Number.isInteger(totalYears) ? totalYears : oneDecimal(totalYears)} years` : "",
     npi: npi.npi,

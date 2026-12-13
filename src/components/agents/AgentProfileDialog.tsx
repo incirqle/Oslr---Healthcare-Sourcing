@@ -13,6 +13,7 @@ import { useContactEnrich } from "@/hooks/useContactEnrich";
 import { toast } from "sonner";
 import { cityOf } from "./AgentReviewCard";
 import { cn } from "@/lib/utils";
+import { normalizeProfileText } from "@/lib/profile-text";
 import type { DecisionRow, PoolItem, Tag } from "@/hooks/useAgents";
 
 type Cand = NonNullable<CandidateDrawerProps["candidate"]>;
@@ -62,7 +63,7 @@ export function AgentProfileDialog({ item, candidate, decision, tags, hasPrev, h
   const city = cityOf(item.profile);
   const options = choice === "approved" ? tags.approve : tags.pass;
   const shownExp = showAllExp ? exp : exp.slice(0, 4);
-  const summary = candidate.summary ?? "";
+  const summary = normalizeProfileText(candidate.summary || candidate.raw?.summary);
 
   const submit = async (d: "approved" | "passed") => {
     setBusy(true);
@@ -111,7 +112,7 @@ export function AgentProfileDialog({ item, candidate, decision, tags, hasPrev, h
               {summary && (
                 <div className="mt-5">
                   <p className="flex items-center gap-1.5 text-[13px] font-semibold"><Sparkles className="h-3.5 w-3.5 text-mint" />Summary</p>
-                  <p className={cn("mt-1.5 text-[14px] leading-relaxed text-foreground/80", !readMore && "line-clamp-3")}>{summary}</p>
+                  <p className={cn("mt-1.5 whitespace-pre-line break-words text-[14px] leading-relaxed text-foreground/80", !readMore && "line-clamp-3")}>{summary}</p>
                   {summary.length > 220 && <button className="mt-1 text-[13px] font-medium text-mint-ink hover:underline" onClick={() => setReadMore((v) => !v)}>{readMore ? "Show less" : "Read more"}</button>}
                 </div>
               )}
