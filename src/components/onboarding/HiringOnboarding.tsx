@@ -8,7 +8,7 @@ import {
   type DiscoveredCompany, type DiscoveredJob, type DiscoveryDebug, type PreviewPerson,
 } from "@/lib/onboarding-discovery";
 import {
-  HIRE_TYPES, JOB_ROLES, JOURNEY_TOTAL, MAX_STAGED_PROJECTS, journeyProgress, nextStep, prevStep, quickRoles,
+  HIRE_TYPES, JOB_ROLES, JOURNEY_TOTAL, MAX_STAGED_PROJECTS, journeyProgress, nextStep, prevStep, quickRoles, jobsForHires, hiresPhrase, shortPlace,
   type JourneyStep,
 } from "@/lib/signup-journey";
 
@@ -79,7 +79,10 @@ export function HiringOnboarding({ onDone, onSkip, onSignOut, onDebug, renderPla
   const roleRef = useRef<HTMLInputElement>(null);
   const run = useRef(0);
 
-  const flow = { hasName: !!first, hasCompany: !!company, hasJobs: jobs.length > 0 };
+  // Only the open roles that match what they said they hire; none matching goes straight to "which role first?".
+  const shownJobs = jobsForHires(jobs, hires);
+  const noneMatch = !!company && jobs.length > 0 && shownJobs.length === 0;
+  const flow = { hasName: !!first, hasCompany: !!company, hasJobs: shownJobs.length > 0 };
   const go = (s: JourneyStep) => setStep(s);
   const next = () => go(nextStep(step, flow));
   const back = () => go(prevStep(step, flow));
@@ -261,7 +264,7 @@ export function HiringOnboarding({ onDone, onSkip, onSignOut, onDebug, renderPla
               </button>
             ))}
           </div>
-          <Cta onClick={next} disabled={!hires.length}>Continue <ArrowRight className="h-4 w-4" /></Cta>
+          <Cta onClick={() => { setJobPage(0); setPicked([]); next(); }} disabled={!hires.length}>Continue <ArrowRight className="h-4 w-4" /></Cta>
         </div>
       ) : step === "jobs" && company ? (
         <div key="jobs" className="journey-step space-y-5">
@@ -273,26 +276,26 @@ export function HiringOnboarding({ onDone, onSkip, onSignOut, onDebug, renderPla
             </div>
           </div>
           <div className="grid gap-2.5 sm:grid-cols-2">
-            {jobs.slice(jobPage * JOBS_PER_PAGE, (jobPage + 1) * JOBS_PER_PAGE).map((j) => {
+            {shownJobs.slice(jobPage * JOBS_PER_PAGE, (jobPage + 1) * JOBS_PER_PAGE).map((j) => {
               const on = picked.includes(j.title);
               return (
                 <button key={j.title} type="button" aria-pressed={on} onClick={() => { setPicked((l) => toggle(l, j.title)); if (!on && j.state) setLocation(j.state); }}
-                  className="journey-chip flex w-full items-center gap-3 rounded-2xl p-3 text-left">
+                  className="journey-chip flex w-full items-center gap-3 rounded-2xl p-3 text-left" title={cleanRole(j.title)}>
                   <Logo src={company.logo} name={company.name} className="h-10 w-10 shrink-0 border border-border" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-medium">{cleanRole(j.title)}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{FAMILY_LABEL[j.family]}{j.city ? ` · ${j.city}${j.state ? `, ${j.state}` : ""}` : ""}</span>
+                    <span className="block line-clamp-2 break-words text-[15px] font-medium leading-snug">{cleanRole(j.title)}</span>
+                    <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">{FAMILY_LABEL[j.family]}{shortPlace(j.city, j.state) && <> · <span className="whitespace-nowrap">{shortPlace(j.city, j.state)}</span></>}</span>
                   </span>
                   <span className={cn("journey-check flex h-6 w-6 shrink-0 items-center justify-center rounded-full border", on ? "border-transparent bg-primary text-primary-foreground" : "border-border")}>{on && <Check className="h-3.5 w-3.5" strokeWidth={3} />}</span>
                 </button>
               );
             })}
           </div>
-          {jobs.length > JOBS_PER_PAGE && (
+          {shownJobs.length > JOBS_PER_PAGE && (
             <div className="flex items-center justify-center gap-3 text-sm text-muted-foreground">
               <button type="button" disabled={jobPage === 0} onClick={() => setJobPage((x) => x - 1)} className="hover:text-foreground disabled:opacity-40">Previous</button>
-              <span className="tabular-nums">{jobPage + 1} of {Math.ceil(jobs.length / JOBS_PER_PAGE)}</span>
-              <button type="button" disabled={(jobPage + 1) * JOBS_PER_PAGE >= jobs.length} onClick={() => setJobPage((x) => x + 1)} className="hover:text-foreground disabled:opacity-40">More roles</button>
+              <span className="tabular-nums">{jobPage + 1} of {Math.ceil(shownJobs.length / JOBS_PER_PAGE)}</span>
+              <button type="button" disabled={(jobPage + 1) * JOBS_PER_PAGE >= shownJobs.length} onClick={() => setJobPage((x) => x + 1)} className="hover:text-foreground disabled:opacity-40">More roles</button>
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -307,10 +310,10 @@ export function HiringOnboarding({ onDone, onSkip, onSignOut, onDebug, renderPla
         <form key="ask" onSubmit={(e) => { e.preventDefault(); const r = role.trim(); if (r.length >= 2) { setPicked([r]); startBuildup([r], location.trim(), false); } }} className="journey-step space-y-6">
           <div className="space-y-3">
             <H>Which role should we help you fill first?</H>
-            <Sub>Tap one or type it in your own words.</Sub>
+            <Sub>{noneMatch ? `We found no open ${hiresPhrase(hires)} postings at ${company!.name} right now. ` : ""}Tap one or type it in your own words.</Sub>
           </div>
           <div className="flex flex-wrap gap-2.5">
-            {quickRoles(hires).map((r) => (
+            {quickRoles(hires, jobs.map((j) => j.title)).map((r) => (
               <button type="button" key={r} aria-pressed={role === r} onClick={() => setRole(r)} className="journey-chip rounded-full px-4 py-2.5 text-sm font-medium">{r}</button>
             ))}
           </div>

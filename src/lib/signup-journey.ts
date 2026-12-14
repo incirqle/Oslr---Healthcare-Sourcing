@@ -70,10 +70,64 @@ const QUICK_BY_TYPE: Record<string, string[]> = {
   CRNAs: ["CRNA"],
   "Allied health": ["Physical therapist", "Respiratory therapist"],
 };
-export function quickRoles(hires: string[]): string[] {
+/** Specialty words seen in an employer's own postings lead the physician and surgeon ideas. */
+const SPECIALTY_IDEAS: { re: RegExp; type: string; roles: string[] }[] = [
+  { re: /orthop|sports med|joint|trauma/i, type: "Surgeons", roles: ["Orthopedic surgeon"] },
+  { re: /spine/i, type: "Surgeons", roles: ["Spine surgeon"] },
+  { re: /orthop|sports med/i, type: "Physicians", roles: ["Sports medicine physician"] },
+  { re: /cardi/i, type: "Physicians", roles: ["Cardiologist"] },
+  { re: /cardi/i, type: "Surgeons", roles: ["Cardiothoracic surgeon"] },
+  { re: /neuro/i, type: "Physicians", roles: ["Neurologist"] },
+  { re: /neuro/i, type: "Surgeons", roles: ["Neurosurgeon"] },
+  { re: /oncolog|cancer/i, type: "Physicians", roles: ["Oncologist"] },
+  { re: /emergency|\bed\b|\ber\b/i, type: "Physicians", roles: ["Emergency medicine physician"] },
+  { re: /anesth/i, type: "Physicians", roles: ["Anesthesiologist"] },
+];
+export function quickRoles(hires: string[], postedTitles: string[] = []): string[] {
+  const text = postedTitles.join(" | ");
+  const tailored = SPECIALTY_IDEAS.filter((i) => hires.includes(i.type) && i.re.test(text)).flatMap((i) => i.roles);
   const picked = hires.flatMap((h) => QUICK_BY_TYPE[h] ?? []);
   const fallback = ["Physician", "Surgeon", "CRNA", "Nurse practitioner", "Physician assistant", "Registered nurse"];
-  return Array.from(new Set(picked.length ? picked : fallback)).slice(0, 8);
+  return Array.from(new Set([...tailored, ...(picked.length ? picked : fallback)])).slice(0, 8);
+}
+
+/** Does an open role belong to something they said they hire? Unknown answers never hide a role. */
+type PostedRole = { title: string; family: "physician" | "advanced_practice" | "nursing" };
+const CRNA_RE = /\bcrna\b|nurse anesthetist/i;
+const NURSE_LEAD_RE = /\b(manager|director|supervisor|chief|leader|administrator|cno|vp|vice president)\b/i;
+const HIRE_MATCH: Record<string, (j: PostedRole) => boolean> = {
+  Physicians: (j) => j.family === "physician",
+  Surgeons: (j) => j.family === "physician" && /surg/i.test(j.title),
+  "Advanced practice (NP/PA)": (j) => j.family === "advanced_practice" && !CRNA_RE.test(j.title),
+  Nurses: (j) => j.family === "nursing" && !NURSE_LEAD_RE.test(j.title),
+  "Nurse leaders": (j) => j.family === "nursing" && NURSE_LEAD_RE.test(j.title),
+  CRNAs: (j) => CRNA_RE.test(j.title),
+  "Allied health": () => false,
+};
+export function jobsForHires<T extends PostedRole>(jobs: T[], hires: string[]): T[] {
+  if (!hires.length) return jobs;
+  return jobs.filter((j) => hires.some((h) => HIRE_MATCH[h]?.(j)));
+}
+
+/** "physician or surgeon", for the line that says none of those are posted. */
+export function hiresPhrase(hires: string[]): string {
+  const words = hires.map((h) => (h === "Advanced practice (NP/PA)" ? "NP or PA" : h === "CRNAs" ? "CRNA" : h === "Allied health" ? "allied health" : h.toLowerCase().replace(/s$/, "")));
+  return words.length > 1 ? `${words.slice(0, -1).join(", ")} or ${words[words.length - 1]}` : words[0] ?? "";
+}
+
+const STATE_CODES: Record<string, string> = {
+  alabama: "AL", alaska: "AK", arizona: "AZ", arkansas: "AR", california: "CA", colorado: "CO", connecticut: "CT", delaware: "DE",
+  "district of columbia": "DC", florida: "FL", georgia: "GA", hawaii: "HI", idaho: "ID", illinois: "IL", indiana: "IN", iowa: "IA",
+  kansas: "KS", kentucky: "KY", louisiana: "LA", maine: "ME", maryland: "MD", massachusetts: "MA", michigan: "MI", minnesota: "MN",
+  mississippi: "MS", missouri: "MO", montana: "MT", nebraska: "NE", nevada: "NV", "new hampshire": "NH", "new jersey": "NJ",
+  "new mexico": "NM", "new york": "NY", "north carolina": "NC", "north dakota": "ND", ohio: "OH", oklahoma: "OK", oregon: "OR",
+  pennsylvania: "PA", "rhode island": "RI", "south carolina": "SC", "south dakota": "SD", tennessee: "TN", texas: "TX", utah: "UT",
+  vermont: "VT", virginia: "VA", washington: "WA", "west virginia": "WV", wisconsin: "WI", wyoming: "WY",
+};
+/** "Stamford" + "Connecticut" reads as "Stamford, CT" so it fits on a role card. */
+export function shortPlace(city: string | null, state: string | null): string {
+  const st = state ? STATE_CODES[state.trim().toLowerCase()] ?? state.trim() : "";
+  return [city?.trim(), st].filter(Boolean).join(", ");
 }
 
 /** At most this many projects are created from the roles picked during signup. */
