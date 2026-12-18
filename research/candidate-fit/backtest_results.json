@@ -1,0 +1,186 @@
+{
+ "2021": {
+  "T": 2021.0,
+  "n": 7497,
+  "practice": 6037,
+  "trainees": 1460,
+  "hazard_auc": 0.6737206433424727,
+  "positives": 3434,
+  "groups": {
+   "in state": {
+    "pairs": 7497,
+    "hires": 1652,
+    "rate_per_100": 22.035
+   },
+   "out of state, tied": {
+    "pairs": 8979,
+    "hires": 487,
+    "rate_per_100": 5.424
+   },
+   "out of state, worked there before": {
+    "pairs": 1628,
+    "hires": 137,
+    "rate_per_100": 8.415
+   },
+   "out of state, no tie": {
+    "pairs": 365871,
+    "hires": 1295,
+    "rate_per_100": 0.354
+   }
+  },
+  "topk": {
+   "10": {
+    "current_location": 85,
+    "current_location_plus_timing": 165,
+    "full_model": 178
+   },
+   "25": {
+    "current_location": 239,
+    "current_location_plus_timing": 352,
+    "full_model": 374
+   },
+   "50": {
+    "current_location": 410,
+    "current_location_plus_timing": 579,
+    "full_model": 631
+   },
+   "100": {
+    "current_location": 727,
+    "current_location_plus_timing": 895,
+    "full_model": 999
+   }
+  },
+  "full_model_top50_out_of_state_share": 0.169,
+  "calibration_pred_vs_actual": [
+   [
+    "0.5-0.9",
+    0.0036,
+    0.0046
+   ],
+   [
+    "0.9-0.99",
+    0.0387,
+    0.0399
+   ],
+   [
+    "0.99-0.999",
+    0.3622,
+    0.2758
+   ],
+   [
+    "0.999-1.0",
+    0.699,
+    0.5718
+   ]
+  ],
+  "hazard_coefs": {
+   "career<3": 1.04,
+   "career3-5": 0.63,
+   "career6-10": 0.35,
+   "career11-20": 0.33,
+   "tenure<2": 0.21,
+   "tenure2-3": 0.08,
+   "tenure4-6": 0.3,
+   "first_position": -0.13,
+   "n_prior_moves": 0.23,
+   "em": 0.61,
+   "hosp": 0.42,
+   "orth": -0.27,
+   "card": -0.04,
+   "fm": 0.3
+  },
+  "hazard_intercept": -1.51
+ },
+ "2019": {
+  "T": 2019.0,
+  "n": 6833,
+  "practice": 5215,
+  "trainees": 1618,
+  "hazard_auc": 0.6523737574695214,
+  "positives": 3534,
+  "groups": {
+   "in state": {
+    "pairs": 6833,
+    "hires": 1715,
+    "rate_per_100": 25.099
+   },
+   "out of state, tied": {
+    "pairs": 7828,
+    "hires": 484,
+    "rate_per_100": 6.183
+   },
+   "out of state, worked there before": {
+    "pairs": 1247,
+    "hires": 102,
+    "rate_per_100": 8.18
+   },
+   "out of state, no tie": {
+    "pairs": 333822,
+    "hires": 1335,
+    "rate_per_100": 0.4
+   }
+  },
+  "topk": {
+   "10": {
+    "current_location": 101,
+    "current_location_plus_timing": 164,
+    "full_model": 186
+   },
+   "25": {
+    "current_location": 272,
+    "current_location_plus_timing": 371,
+    "full_model": 389
+   },
+   "50": {
+    "current_location": 481,
+    "current_location_plus_timing": 613,
+    "full_model": 664
+   },
+   "100": {
+    "current_location": 785,
+    "current_location_plus_timing": 957,
+    "full_model": 1079
+   }
+  },
+  "full_model_top50_out_of_state_share": 0.193,
+  "calibration_pred_vs_actual": [
+   [
+    "0.5-0.9",
+    0.004,
+    0.0053
+   ],
+   [
+    "0.9-0.99",
+    0.0415,
+    0.0442
+   ],
+   [
+    "0.99-0.999",
+    0.3826,
+    0.3125
+   ],
+   [
+    "0.999-1.0",
+    0.7291,
+    0.6017
+   ]
+  ],
+  "hazard_coefs": {
+   "career<3": 0.82,
+   "career3-5": 0.73,
+   "career6-10": 0.38,
+   "career11-20": 0.33,
+   "tenure<2": 0.19,
+   "tenure2-3": 0.13,
+   "tenure4-6": -0.05,
+   "first_position": -0.21,
+   "n_prior_moves": 0.25,
+   "em": 0.63,
+   "hosp": 0.4,
+   "orth": -0.27,
+   "card": -0.1,
+   "fm": 0.26
+  },
+  "hazard_intercept": -1.32
+ }
+}
