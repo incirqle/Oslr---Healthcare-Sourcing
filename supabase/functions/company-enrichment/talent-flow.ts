@@ -61,6 +61,8 @@ export interface TalentFlowPerson {
   /** Clinical role group of the role at the company (hire: new role; departure: role they left). */
   role_group: RoleGroup;
   specialty: string | null;
+  /** Departures only: when they first started at the company (earliest role there). */
+  stint_start_date?: string | null;
 }
 
 export type ExclusionReason =
@@ -265,6 +267,8 @@ export function classifyDeparture(person: Any, target: Target, sinceISO: string)
   const dest = candidates.find((e) => e?.is_default === true) ??
     candidates.sort(byDateDesc("start_date"))[0] ?? null;
   const role = classifyRole(entryTitle(exit));
+  const starts = past.filter(atTarget).map((e) => t(e.start_date)).filter(Number.isFinite);
+  const stintStart = starts.length ? new Date(Math.min(...starts)).toISOString().slice(0, 10) : null;
 
   return {
     keep: true,
@@ -286,6 +290,7 @@ export function classifyDeparture(person: Any, target: Target, sinceISO: string)
       seniority_level: exit?.seniority_level ?? null,
       role_group: role.group,
       specialty: role.specialty,
+      stint_start_date: stintStart,
     },
   };
 }

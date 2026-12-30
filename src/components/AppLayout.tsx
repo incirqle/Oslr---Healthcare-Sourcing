@@ -24,6 +24,7 @@ const pageTitles: Record<string, string> = {
   "/projects": "Projects",
   "/agents": "Agents",
   "/contacts": "Contacts",
+  "/talent-flow": "Talent Flow",
   "/integrations": "Integrations",
   "/campaigns": "Campaigns",
   "/resources": "Resources",
@@ -47,7 +48,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const projectId = context.projectId ?? agent?.project_id ?? undefined;
   const { data: project } = useProject(projectId ?? "");
   const sectionName = { candidates: "Candidates", search: "Talent Search", agents: "Agents", connections: "Connections & Sync" }[context.section];
-  const currentPage = pageTitles[pathname] ?? (pathname.startsWith("/projects/") ? "Project" : pathname.startsWith("/agents/") ? "Agent" : pathname.startsWith("/resources/") ? "Resources" : "Page");
+  const currentPage = pageTitles[pathname] ?? (pathname.startsWith("/projects/") ? "Project" : pathname.startsWith("/agents/") ? "Agent" : pathname.startsWith("/resources/") ? "Resources" : pathname.startsWith("/talent-flow/") ? "Talent Flow" : "Page");
 
   return (
     <SidebarProvider>

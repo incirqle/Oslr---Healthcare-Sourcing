@@ -2417,6 +2417,78 @@ export type Database = {
         }
         Relationships: []
       }
+      talent_flow_reports: {
+        Row: {
+          company_id: string
+          created_at: string
+          created_by: string
+          data: NonNullable<Json>
+          departures_count: number
+          facility: NonNullable<Json>
+          facility_company_id: number
+          facility_domain: string | null
+          facility_key: string
+          facility_logo_url: string | null
+          facility_name: string
+          hires_count: number
+          id: string
+          label: string
+          role_group: string | null
+          spec_key: string
+          titles: string[]
+          window_months: number
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          created_at?: string
+          created_by: string
+          data?: NonNullable<Json>
+          departures_count?: number
+          facility?: NonNullable<Json>
+          facility_company_id: number
+          facility_domain?: string | null
+          facility_key: string
+          facility_logo_url?: string | null
+          facility_name: string
+          hires_count?: number
+          id?: string
+          label: string
+          role_group?: string | null
+          spec_key: string
+          titles?: string[]
+          window_months?: number
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          created_by?: string
+          data?: NonNullable<Json>
+          departures_count?: number
+          facility?: NonNullable<Json>
+          facility_company_id?: number
+          facility_domain?: string | null
+          facility_key?: string
+          facility_logo_url?: string | null
+          facility_name?: string
+          hires_count?: number
+          id?: string
+          label?: string
+          role_group?: string | null
+          spec_key?: string
+          titles?: string[]
+          window_months?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "talent_flow_reports_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_mailboxes: {
         Row: {
           company_id: string

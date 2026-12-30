@@ -18,6 +18,9 @@ import ProjectDetail from "./pages/ProjectDetail";
 import ProjectConnections from "./pages/ProjectConnections";
 import GoogleSheetsReturn from "./pages/GoogleSheetsReturn";
 import Contacts from "./pages/Contacts";
+import TalentFlow from "./pages/TalentFlow";
+import TalentFlowFacility from "./pages/TalentFlowFacility";
+import TalentFlowReport from "./pages/TalentFlowReport";
 import Integrations from "./pages/Integrations";
 import TeamSettings from "./pages/TeamSettings";
 import News from "./pages/News";
@@ -60,6 +63,9 @@ const App = () => (
             <Route path="/projects/:id/connections" element={<P><ProjectConnections /></P>} />
             <Route path="/agents" element={<P><Agents /></P>} />
             <Route path="/agents/:id" element={<P><AgentDetail /></P>} />
+            <Route path="/talent-flow" element={<P><TalentFlow /></P>} />
+            <Route path="/talent-flow/facility" element={<P><TalentFlowFacility /></P>} />
+            <Route path="/talent-flow/reports/:id" element={<P><TalentFlowReport /></P>} />
             <Route path="/contacts" element={<P><Contacts /></P>} />
             <Route path="/integrations" element={<P><Integrations /></P>} />
             <Route path="/campaigns/*" element={<Navigate to="/projects" replace />} />

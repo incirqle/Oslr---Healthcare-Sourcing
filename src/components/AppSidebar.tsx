@@ -12,6 +12,7 @@ import {
   Zap,
   Bot,
   Plug,
+  Workflow,
 } from "lucide-react";
 import oslrWordmark from "@/assets/oslr-wordmark.svg";
 import { NavLink } from "@/components/NavLink";
@@ -39,6 +40,7 @@ const mainNav = [
   { title: "Projects", url: "/projects", icon: FolderKanban },
   { title: "Talent Search", url: "/search", icon: Search },
   { title: "All agents", url: "/agents", icon: Bot },
+  { title: "Talent Flow", url: "/talent-flow", icon: Workflow },
   { title: "Contacts", url: "/contacts", icon: Users },
   { title: "Integrations", url: "/integrations", icon: Plug },
   { title: "News", url: "/news", icon: Newspaper },

@@ -15,6 +15,11 @@
  *                      returned. `cursor` gets the next page. Cached 30 days.
  *   action "movement"  Who joined and who left in the last 24 months, up to
  *                      100 each way. Cached 90 days.
+ *   action "flow_count"   Talent Flow: how many joined and left in one role
+ *                      over five years. Two 1-row queries.
+ *   action "flow_report"  Talent Flow: pulls that role's joiners and leavers
+ *                      once (200 each way at most) and saves the report to
+ *                      the caller's workspace for good. flow-report.ts
  *
  * Every cache entry is shared by all users: a company pulled once is free
  * for everyone until it expires.
@@ -38,6 +43,7 @@ import { buildRoster, type RosterExclusion, type RosterPerson, sitesFromRegions 
 import { GROUP_DEFS, groupFilter, isPullGroup, movementFilters, PULL_GROUPS, PULL_PAGE_SIZE, type PullGroup } from "./groups.ts";
 import { classifyEmploymentModel } from "../_shared/clinician-engine/employment-model.ts";
 import { hasCompanyBaseEvidence } from "./cache-quality.ts";
+import { FLOW_LIMIT, FLOW_MONTHS, FLOW_PAGE, flowFilters, type FlowSpec, parseSpec, shapeFlow, specKey, specLabel } from "./flow-report.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { resolveCaller } from "../_shared/clinician-engine/lib/auth.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
@@ -383,6 +389,51 @@ async function buildMovement(base: Base) {
   };
 }
 
+/** Up to `limit` rows, a page at a time. */
+async function personSearchAll(body: Record<string, unknown>, limit: number) {
+  const rows: Any[] = [];
+  let total: number | null = null;
+  let cursor: string | null = null;
+  while (rows.length < limit) {
+    const r = await personSearch({ ...body, limit: Math.min(FLOW_PAGE, limit - rows.length), ...(cursor ? { cursor } : {}) });
+    if (total === null) total = r.total;
+    rows.push(...r.rows);
+    cursor = r.next_cursor;
+    if (!cursor || r.rows.length === 0) break;
+  }
+  return { rows, total };
+}
+
+/** Talent Flow: joined and left in one role over five years. Pulled once, then kept. */
+async function buildFlow(base: Base, spec: FlowSpec) {
+  const m = matcherOf(base);
+  const since = isoMonthsAgo(FLOW_MONTHS);
+  const f = flowFilters(m, since, spec);
+  const [h, d] = await Promise.all([
+    personSearchAll({ filters: f.hires, sorts: [{ field: "experience.employment_details.start_date", order: "desc" }], fields: PERSON_FIELDS }, FLOW_LIMIT),
+    personSearchAll({ filters: f.departures, fields: PERSON_FIELDS }, FLOW_LIMIT),
+  ]);
+  const hires = classifyAll(h.rows, m, since, "hires");
+  const deps = classifyAll(d.rows, m, since, "departures");
+  const sh = shapeFlow(hires.people, "hires", spec);
+  const sd = shapeFlow(deps.people, "departures", spec);
+  return {
+    window_months: FLOW_MONTHS,
+    since,
+    hires: sh.people,
+    departures: sd.people,
+    hires_returned: h.rows.length,
+    departures_returned: d.rows.length,
+    hire_total_matched: h.total,
+    departure_total_matched: d.total,
+    excluded: {
+      hires: { ...(hires.excluded as ExclusionCounts), other_role: sh.other_role },
+      departures: { ...(deps.excluded as ExclusionCounts), other_role: sd.other_role },
+    },
+    pulled_at: new Date().toISOString(),
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /* Cache (shared by all users)                                          */
 /* ------------------------------------------------------------------ */
@@ -486,6 +537,71 @@ Deno.serve(async (req) => {
     if (action === "movement") {
       const movement = await cached(supabase, `v${SCHEMA_VERSION}:movement:${key}`, TTL.movement, base!.company_id, () => buildMovement(base!));
       return json({ movement });
+    }
+
+    if (action === "flow_count" || action === "flow_report") {
+      const spec = parseSpec(body ?? {});
+      if (!spec) return json({ error: "Choose a role group or type at least one job title." }, 400);
+      const sk = specKey(spec);
+
+      if (action === "flow_count") {
+        const count = await cached(supabase, `v${SCHEMA_VERSION}:flowcount:${key}:${sk}`, TTL.preview, base!.company_id, async () => {
+          const f = flowFilters(matcherOf(base!), isoMonthsAgo(FLOW_MONTHS), spec);
+          const [hires, departures] = await Promise.all([countOf(f.hires), countOf(f.departures)]);
+          return { hires, departures, window_months: FLOW_MONTHS, limit: FLOW_LIMIT };
+        });
+        return json({ count });
+      }
+
+      // Reports belong to the caller's workspace, read server-side.
+      const { data: prof } = await supabase.from("profiles").select("company_id").eq("user_id", caller.userId).maybeSingle();
+      const workspaceId = (prof?.company_id as string | null) ?? null;
+      if (!workspaceId) return json({ error: "No workspace found for this account." }, 400);
+
+      // Pulled once, kept for good: the same facility and role never runs twice in a workspace.
+      // The facility is its primary record id; the set of sibling pages can differ by how it was looked up.
+      const facilityKey = String(base!.company_id);
+      const { data: existing } = await supabase.from("talent_flow_reports").select("id")
+        .eq("company_id", workspaceId).eq("facility_key", facilityKey).eq("spec_key", sk).maybeSingle();
+      if (existing?.id) return json({ report_id: existing.id, existing: true });
+
+      const flow = await cached(supabase, `v${SCHEMA_VERSION}:flow:${key}:${sk}`, TTL.movement, base!.company_id, () => buildFlow(base!, spec));
+      if (flow.hires.length + flow.departures.length === 0) {
+        return json({ error: "Nobody joined or left in that role in the last five years. Try a broader title." });
+      }
+      let groups: unknown = null;
+      try {
+        const { data } = await supabase.from("company_enrichment_cache").select("data").eq("cache_key", `v${SCHEMA_VERSION}:preview:${key}`).maybeSingle();
+        groups = (data?.data as Any)?.groups ?? null;
+      } catch { /* optional */ }
+      const { cached: _c, ...facility } = base!;
+      const { cached: _f, ...data } = flow;
+      const { data: row, error: insErr } = await supabase.from("talent_flow_reports").insert({
+        company_id: workspaceId,
+        created_by: caller.userId,
+        facility_company_id: base!.company_id,
+        facility_key: facilityKey,
+        facility_name: base!.display_name,
+        facility_logo_url: base!.logo_url,
+        facility_domain: base!.company_website_domain,
+        spec_key: sk,
+        role_group: spec.group,
+        titles: spec.titles,
+        label: specLabel(spec),
+        window_months: FLOW_MONTHS,
+        hires_count: flow.hires.length,
+        departures_count: flow.departures.length,
+        facility: { ...facility, groups },
+        data,
+      }).select("id").single();
+      if (insErr) {
+        // Two clicks at once: the unique key kept one; hand back that one.
+        const { data: again } = await supabase.from("talent_flow_reports").select("id")
+          .eq("company_id", workspaceId).eq("facility_key", facilityKey).eq("spec_key", sk).maybeSingle();
+        if (again?.id) return json({ report_id: again.id, existing: true });
+        throw new Error(insErr.message);
+      }
+      return json({ report_id: row.id, existing: false });
     }
 
     return json({ error: `unknown action "${action}"` }, 400);

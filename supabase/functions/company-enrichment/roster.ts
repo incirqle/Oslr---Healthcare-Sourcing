@@ -47,7 +47,7 @@ export type RosterExclusion = "non_employee" | "side_role" | "stale_training" | 
  * exclusions miss a spelling); the classifier has the final word, and a row
  * it places elsewhere is dropped and counted as other_role.
  */
-const GROUP_ACCEPTS: Record<string, readonly RoleGroup[] | null> = {
+export const GROUP_ACCEPTS: Record<string, readonly RoleGroup[] | null> = {
   doctors: ["physician"],
   trainees: ["trainee"],
   apps: ["app", "crna"],

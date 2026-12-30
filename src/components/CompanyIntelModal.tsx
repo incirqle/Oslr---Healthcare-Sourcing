@@ -2,7 +2,9 @@ import { Component, type ErrorInfo, type ReactNode, useEffect, useMemo, useState
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ChevronDown, Download } from "lucide-react";
+import { ChevronDown, Download, Workflow } from "lucide-react";
+import { Link } from "react-router-dom";
+import { facilityHref } from "@/lib/talent-flow";
 import { useCompanyBrief, type PullGroup } from "@/hooks/useCompanyBrief";
 import { CompanyHeader, OverviewPanel } from "./company-intel/OverviewPanel";
 import { PeoplePanel } from "./company-intel/PeoplePanel";
@@ -74,6 +76,14 @@ export function CompanyIntelModal({ open, onOpenChange, companyName, domain, com
                 <TabsTrigger value="people" className={TAB}>People</TabsTrigger>
                 <TabsTrigger value="movement" className={TAB}>Movement</TabsTrigger>
               </TabsList>
+              <div className="flex items-center gap-2">
+              <Link
+                to={facilityHref({ name: s.base?.display_name ?? companyName, domain: s.base?.company_website_domain ?? seedDomain, id: s.base?.company_id ?? companyId })}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground transition-transform duration-150 active:scale-[0.97]"
+              >
+                <Workflow className="h-3.5 w-3.5" />
+                Talent Flow
+              </Link>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
@@ -92,6 +102,7 @@ export function CompanyIntelModal({ open, onOpenChange, companyName, domain, com
                   <DropdownMenuItem onClick={() => downloadCompanyCsv(s)}>Pulled people and movement (CSV)</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
+              </div>
             </div>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto bg-muted/30 px-7 py-6">
