@@ -1854,6 +1854,25 @@ export type Database = {
           },
         ]
       }
+      free_workspace_passes: {
+        Row: {
+          created_at: string
+          email: string
+          note: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          note?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          note?: string | null
+        }
+        Relationships: []
+      }
       institution_email_evidence: {
         Row: {
           address_hash: string

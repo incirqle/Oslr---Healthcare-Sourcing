@@ -1,0 +1,1 @@
+REVOKE ALL ON public.free_workspace_passes FROM anon, authenticated;

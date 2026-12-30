@@ -30,3 +30,4 @@
 - Signup steps/Back live in `lib/signup-journey.ts`; plans render in `HiringOnboarding`. Why: Back always works.
 - First signup role → `first-run-kickoff.ts`; Dashboard creates its Agent once, metered. Why: new accounts land on people.
 - Talent Flow access = `talent_flow_access` emails, enforced in report policies and `company-enrichment`. Why: hiding the menu leaves reports open.
+- Owner-approved free-forever workspaces are pre-approved by email in `free_workspace_passes` (service-only); `handle_new_user` attaches the unlimited exemption and Enterprise features when that email creates its own workspace. Why: the pass applies at signup with no code, and the browser can never grant it.

@@ -253,6 +253,20 @@
       "when": 1798640480908,
       "tag": "0035_talent_flow_access",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798645323950,
+      "tag": "0036_free_workspace_passes",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798645347648,
+      "tag": "0037_lock_free_workspace_passes",
+      "breakpoints": true
     }
   ]
 }
