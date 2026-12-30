@@ -48,13 +48,16 @@ function cell(v: unknown): string {
 }
 
 export function buildFlowCsv(x: ExportInput): { csv: string; filename: string } {
-  const { hires, internal, departures } = sliceFlow(x.data, x.period);
+  const { hires, internal, departures, alumni } = sliceFlow(x.data, x.period);
+  const onDir = (p: FlowPerson) => (p.listed === true ? "Yes" : p.listed === false ? "No" : "");
   const kind = (p: FlowPerson) => ({ employer: "Health system or practice", training: "Training", other: "Outside clinical work" }[p.place_kind ?? ""] ?? "");
   const stage = (p: FlowPerson, title: string | null) => (p.place_kind === "training" && title ? trainingStage(title) : "");
-  const rows: unknown[][] = [["Move", "How", "Name", `Role at ${x.facility}`, "Month", "Came from / went to", "Role there", "Type", "Training stage", "Time here before leaving", "Specialty", "Focus", "Profile"]];
-  for (const p of hires) rows.push(["Joined", HOW[moveOf(p)], p.name, p.current_title, month(joinedOn(p)), p.previous_company, p.previous_title, kind(p), stage(p, p.previous_title), "", p.specialty, p.subspecialty, p.linkedin_profile_url]);
-  for (const p of internal) rows.push(["Changed title", HOW.internal, p.name, p.current_title, month(joinedOn(p)), p.previous_company, p.previous_title, "", "", "", p.specialty, p.subspecialty, p.linkedin_profile_url]);
-  for (const p of departures) rows.push(["Left", "", p.name, p.previous_title, month(leftOn(p)), p.current_company, p.current_title, kind(p), stage(p, p.current_title), p.tenure_months === null ? "" : fmtTenure(p.tenure_months), p.specialty, p.subspecialty, p.linkedin_profile_url]);
+  const rows: unknown[][] = [["Move", "How", "Name", `Role at ${x.facility}`, "Month", "Came from / went to", "Role there", "Type", "Training stage", "Time here before leaving", "Specialty", "Focus", "On the facility's directory today", "Profile"]];
+  for (const p of hires) rows.push(["Joined", HOW[moveOf(p)], p.name, p.current_title, month(joinedOn(p)), p.previous_company, p.previous_title, kind(p), stage(p, p.previous_title), "", p.specialty, p.subspecialty, onDir(p), p.linkedin_profile_url]);
+  for (const p of internal) rows.push(["Changed title", HOW.internal, p.name, p.current_title, month(joinedOn(p)), p.previous_company, p.previous_title, "", "", "", p.specialty, p.subspecialty, onDir(p), p.linkedin_profile_url]);
+  const out = (move: string, how: string) => (p: FlowPerson) => rows.push([move, how, p.name, p.previous_title, month(leftOn(p)), p.current_company, p.current_title, kind(p), stage(p, p.current_title), p.tenure_months === null ? "" : fmtTenure(p.tenure_months), p.specialty, p.subspecialty, onDir(p), p.linkedin_profile_url]);
+  departures.forEach((p) => out("Left", p.left_by === "directory" ? "Profile still names the facility; main job is elsewhere and the directory no longer lists them" : "")(p));
+  alumni.forEach(out("Finished training", "Resident or fellow who went elsewhere (not counted as left)"));
   return { csv: rows.map((r) => r.map(cell).join(",")).join("\n"), filename: `${slug(`${x.facility}-${x.label}`)}-talent-flow.csv` };
 }
 
@@ -65,7 +68,7 @@ export function downloadFlowCsv(x: ExportInput) {
 
 export function buildFlowPdf(x: ExportInput): { doc: jsPDF; filename: string } {
   const doc = new jsPDF({ unit: "pt", format: "letter" });
-  const { hires, internal, departures } = sliceFlow(x.data, x.period);
+  const { hires, internal, departures, alumni } = sliceFlow(x.data, x.period);
   let y = 56, page = 1;
   const footer = () => {
     doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...MUTED);
@@ -115,6 +118,8 @@ export function buildFlowPdf(x: ExportInput): { doc: jsPDF; filename: string } {
   ranked("Where hires came from: training programs", places(fromTraining(hires), "from"), MINT, (n) => (n.special === "home" ? "trained here" : ""));
   ranked("Where people went", places(departures, "to", ["employer", "training"]), AMBER, (n) => (n.avgTenure === null ? "" : `stayed ${fmtTenure(n.avgTenure)}`));
 
+  ranked("Where residents and fellows went after training here", places(alumni, "to", ["employer", "training"]), AMBER);
+
   const mix = kindMix(hires, "from");
   if (mix.length) {
     heading("Hire sources at a glance");
@@ -138,9 +143,11 @@ export function buildFlowPdf(x: ExportInput): { doc: jsPDF; filename: string } {
   people(`Joined (${hires.length})`, hires, "in");
   people(`Changed title here, not counted as joined (${internal.length})`, internal, "in");
   people(`Left (${departures.length})`, departures, "out");
+  people(`Finished training here and moved on, not counted as left (${alumni.length})`, alumni, "out");
 
   need(40); y += 10;
   text(`Built from public professional profiles read on ${x.data.pulled_at.slice(0, 10)}. Side roles, students and visitors are left out.`, MX, { size: 8.5, color: MUTED, maxW: W - MX * 2 });
+  if (x.data.directory) { y += 12; text(`Checked against the facility's own directory (${x.data.directory.source}), which listed ${x.data.directory.listed} people that day.`, MX, { size: 8.5, color: MUTED, maxW: W - MX * 2 }); }
   footer();
   return { doc, filename: `${slug(`${x.facility}-${x.label}`)}-talent-flow.pdf` };
 }

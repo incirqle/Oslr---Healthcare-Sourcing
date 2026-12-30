@@ -18,8 +18,9 @@
  *   action "flow_count"   Talent Flow: how many joined and left in one role
  *                      over five years. Two 1-row queries.
  *   action "flow_report"  Talent Flow: pulls that role's joiners and leavers
- *                      once (200 each way at most) and saves the report to
- *                      the caller's workspace for good. flow-report.ts
+ *                      once (300 each way at most), checks them against the
+ *                      facility's own public directory (free), and saves the
+ *                      report to the caller's workspace for good. flow-build.ts
  *
  * Every cache entry is shared by all users: a company pulled once is free
  * for everyone until it expires.
@@ -43,7 +44,9 @@ import { buildRoster, type RosterExclusion, type RosterPerson, sitesFromRegions 
 import { GROUP_DEFS, groupFilter, isPullGroup, movementFilters, PULL_GROUPS, PULL_PAGE_SIZE, type PullGroup } from "./groups.ts";
 import { classifyEmploymentModel } from "../_shared/clinician-engine/employment-model.ts";
 import { hasCompanyBaseEvidence } from "./cache-quality.ts";
-import { FLOW_LIMIT, FLOW_MONTHS, FLOW_PAGE, FLOW_RULES, flowFilters, type FlowSpec, parseSpec, searchPhrases, shapeFlow, specKey, specLabel } from "./flow-report.ts";
+import { FLOW_LIMIT, FLOW_MONTHS, FLOW_PAGE, FLOW_RULES, flowFilters, type FlowSpec, parseSpec, searchPhrases, specKey, specLabel } from "./flow-report.ts";
+import { buildFlowReport } from "./flow-build.ts";
+import { readDirectory } from "./directory.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { resolveCaller } from "../_shared/clinician-engine/lib/auth.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
@@ -404,38 +407,13 @@ async function personSearchAll(body: Record<string, unknown>, limit: number) {
   return { rows, total };
 }
 
-/** Talent Flow: joined and left in one role over five years. Pulled once, then kept. */
-async function buildFlow(base: Base, spec: FlowSpec) {
-  const m = matcherOf(base);
-  const since = isoMonthsAgo(FLOW_MONTHS);
-  const f = flowFilters(m, since, spec);
-  const [h, d] = await Promise.all([
-    personSearchAll({ filters: f.hires, sorts: [{ field: "experience.employment_details.start_date", order: "desc" }], fields: PERSON_FIELDS }, FLOW_LIMIT),
-    personSearchAll({ filters: f.departures, fields: PERSON_FIELDS }, FLOW_LIMIT),
-  ]);
-  // Flow mode keeps fellows who stayed on and title changes, labelled, so every joiner is accounted for.
-  const hires = classifyAll(h.rows, m, since, "hires", { flow: true });
-  const deps = classifyAll(d.rows, m, since, "departures");
-  const sh = shapeFlow(hires.people, "hires", spec);
-  const sd = shapeFlow(deps.people, "departures", spec);
-  return {
-    rules: FLOW_RULES,
-    matched_titles: spec.group ? [] : searchPhrases(spec),
-    moves: sh.moves,
-    window_months: FLOW_MONTHS,
-    since,
-    hires: sh.people,
-    departures: sd.people,
-    hires_returned: h.rows.length,
-    departures_returned: d.rows.length,
-    hire_total_matched: h.total,
-    departure_total_matched: d.total,
-    excluded: {
-      hires: { ...(hires.excluded as ExclusionCounts), other_role: sh.other_role },
-      departures: { ...(deps.excluded as ExclusionCounts), other_role: sd.other_role },
-    },
-    pulled_at: new Date().toISOString(),
-  };
+/** Talent Flow: joined and left in one role over five years, checked against the facility's own directory. Pulled once, then kept. flow-build.ts */
+function buildFlow(base: Base, spec: FlowSpec) {
+  return buildFlowReport(matcherOf(base), base.company_website_domain, spec, {
+    search: personSearchAll,
+    directory: readDirectory,
+    fields: PERSON_FIELDS,
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -576,7 +554,7 @@ Deno.serve(async (req) => {
       if (existing?.id && !refresh) return json({ report_id: existing.id, existing: true });
 
       const flow = await cached(supabase, `v${SCHEMA_VERSION}:flow${FLOW_RULES}:${key}:${sk}`, TTL.movement, base!.company_id, () => buildFlow(base!, spec));
-      if (flow.hires.length + flow.departures.length === 0) {
+      if (flow.hires.length + flow.departures.length + flow.alumni.length === 0) {
         return json({ error: "Nobody joined or left in that role in the last five years. Try a broader title." });
       }
       // Joined is people new to the role here: hired from outside or kept on after training. Title changes are held apart.

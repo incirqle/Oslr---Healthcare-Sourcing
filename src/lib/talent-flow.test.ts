@@ -12,6 +12,15 @@ const data = (hires: FlowPerson[], departures: FlowPerson[]): FlowData => ({
 });
 
 describe("talent flow", () => {
+  it("keeps residents and fellows who moved on apart from staff who left, in the same time range", () => {
+    const d = { ...data([], [person({ name: "Staff", previous_end_date: "2026-07-01" })]), alumni: [person({ name: "Fellow", previous_end_date: "2026-08-01" }), person({ name: "Old fellow", previous_end_date: "2022-06-01" })] };
+    expect(sliceFlow(d, 6).departures.map((p) => p.name)).toEqual(["Staff"]);
+    expect(sliceFlow(d, 6).alumni.map((p) => p.name)).toEqual(["Fellow"]);
+    expect(sliceFlow(d, 60).alumni).toHaveLength(2);
+    // A report read before the list existed has none.
+    expect(sliceFlow(data([], []), 60).alumni).toEqual([]);
+  });
+
   it("counts a time range back from the day the report was pulled, not today", () => {
     const d = data(
       [person({ current_company_start_date: "2026-08-01" }), person({ current_company_start_date: "2026-01-01" }), person({ current_company_start_date: "2023-02-01" })],

@@ -18,15 +18,18 @@ import { matchSubspecialty } from "../_shared/clinician-engine/clinical-vocabula
 import { type HireMove, isTrainingTitle, type TalentFlowPerson } from "./talent-flow.ts";
 
 export const FLOW_MONTHS = 60;
-/** People read each way. 2 × 300 × 0.03 = 18 provider credits at most per report. */
+/** People read each way, and once more for the directory check. 3 × 300 × 0.03 = 27 provider credits at most per report. */
 export const FLOW_LIMIT = 300;
 /**
  * The matching and counting rules a report was built with. Bump when they
  * change what a report contains; the page then offers to update older reports.
  * 2 (2026-12-30): spelling variants and title families, fellows who stayed on
  * and title changes kept and labelled, previous employer found across gaps.
+ * 3 (2026-12-30): leavers no longer lost to the doctors exclusions or an old
+ * affiliation, destinations found without dates, and the facility's own
+ * directory checked: who the profiles say is here but the directory does not.
  */
-export const FLOW_RULES = 2;
+export const FLOW_RULES = 3;
 export const FLOW_PAGE = 100;
 export const MAX_TITLES = 8;
 
@@ -85,7 +88,7 @@ export function spellings(title: string): string[] {
 const stripRank = (t: string) => t.replace(/\b(assistant|associate)\s+(?=(attending|professor|clinical professor|scientist|chief|chair|director|physician in chief|surgeon in chief))/g, "");
 const ACADEMIC_DOCTOR = /\b(professor|chair(man|woman)?|chief|attending)\b.*\b(surgery|medicine|an(a)?esthesiology|radiology|orthop(a)?edics?|neurology|p(a)?ediatrics|rheumatology|physiatry)\b/;
 /** Staff whose title only mentions physicians ("Physician Contact Center Rep", "SVP Physician Services"). Live on HSS, 2026-12-30. */
-const NOT_A_DOCTOR = /\b(rep|representative|contact center|call center|manager|practice (integration|management|operations)|physician services|trainer|vice president|vp|billing|scheduler|scheduling|coordinator|relations|recruit\w*|compensation|credentialing|informatics analyst|administrative|secretary|research (assistant|associate|coordinator))\b/;
+const NOT_A_DOCTOR = /\b(rep|representative|contact center|call center|manager|practice (integration|management|operations)|physician services|trainer|vice president|vp|billing|scheduler|scheduling|coordinator|relations|recruit\w*|compensation|credentialing|informatics analyst|administrative|secretary|research (assistant|associate|coordinator)|engagements?|extender|outreach|community|business development|sales|marketing|liaison|speech|nurse|pharmac\w*|doctor of (pharmacy|physical therapy|nursing|chiropractic|education|philosophy)|dental|dentist|veterinar\w*|senior director|executive director)\b/;
 
 /** A practising physician or surgeon by title, academic rank included; trainees, PAs and office staff are not. */
 export function isDoctorTitle(title: string): boolean {
@@ -152,37 +155,41 @@ const FLOW_NOT: Partial<Record<PullGroup, string[]>> = {
   ],
 };
 
-function titleConditions(field: string, spec: FlowSpec): Filter[] {
+function titleConditions(field: string, spec: FlowSpec, exclusions = true): Filter[] {
   if (spec.group) {
     const def = GROUP_DEFS[spec.group];
     return [
       { op: "or", conditions: def.any.map((v) => ({ field, type: "[.]", value: v })) },
-      ...(FLOW_NOT[spec.group] ?? def.not).map((v) => ({ field, type: "(!)", value: v })),
+      ...(exclusions ? (FLOW_NOT[spec.group] ?? def.not).map((v) => ({ field, type: "(!)", value: v })) : []),
     ];
   }
   return [{ op: "or", conditions: searchPhrases(spec).map((v) => ({ field, type: "(.)", value: v })) }];
 }
 
 const CUR = "experience.employment_details.current";
-const ANY = "experience.employment_details";
+const PAST = "experience.employment_details.past";
 
-/** Joined: a current job here in the role, started in the window. Left: a job here in the role that ended in the window, no current job here. */
-export function flowFilters(m: EntityMatcher, since: string, spec: FlowSpec): { hires: Filter; departures: Filter } {
+/**
+ * Joined: a current job here in the role, started in the window. Left: a job
+ * here in the role that ended in the window. Current: everyone the profiles
+ * say holds the role here today, for the directory check.
+ * Why the left side carries no exclusions and no "not here now" (HSS audit,
+ * 2026-12-30): over a whole work history "no title with resident or fellow"
+ * rules out nearly every doctor (23 came back, fewer than orthopedic surgeons
+ * alone), and an old affiliation left on a profile hid people who had moved.
+ * The classifier has the last word on both.
+ */
+export function flowFilters(m: EntityMatcher, since: string, spec: FlowSpec): { hires: Filter; departures: Filter; current: Filter } {
   const arm = (base: string, extra: Filter[]) => {
-    const all = [...extra, ...titleConditions(`${base}.title`, spec)];
+    const all = [...extra, ...titleConditions(`${base}.title`, spec, base === CUR)];
     const byId = { op: "and", conditions: [{ field: `${base}.company_id`, type: "in", value: [...m.ids] }, ...all] };
     if (!m.phrase) return byId;
     return { op: "or", conditions: [byId, { op: "and", conditions: [{ field: `${base}.company_name`, type: "[.]", value: m.phrase }, ...all] }] };
   };
   return {
     hires: arm(CUR, [{ field: `${CUR}.start_date`, type: "=>", value: since }]),
-    departures: {
-      op: "and",
-      conditions: [
-        arm(ANY, [{ field: `${ANY}.end_date`, type: "=>", value: since }]),
-        { field: `${CUR}.company_id`, type: "not_in", value: [...m.ids] },
-      ],
-    },
+    departures: arm(PAST, [{ field: `${PAST}.end_date`, type: "=>", value: since }]),
+    current: arm(CUR, []),
   };
 }
 
@@ -225,6 +232,10 @@ export interface FlowPerson extends TalentFlowPerson {
   tenure_months: number | null;
   /** Narrower focus named in the title ("Spine", "Hand & Upper Extremity"). */
   subspecialty: string | null;
+  /** Whether the facility's own directory lists them today. Absent when there is no directory or the name cannot be checked. */
+  listed?: boolean;
+  /** Left only: "directory" when the profile never closed the job out and the directory is what shows they are gone; the date is when the new job began. */
+  left_by?: "directory";
 }
 
 /** Subspecialty titles rarely name the parent ("Spinal Surgeon"); the report still files them under it. */
@@ -266,4 +277,10 @@ export function shapeFlow(people: TalentFlowPerson[], direction: "hires" | "depa
     });
   }
   return { people: out, other_role: other, moves };
+}
+
+/** Roles a facility's public directory usually lists: doctors and advanced practice providers. Nurses and office staff never are. */
+export function checksDirectory(spec: FlowSpec): boolean {
+  if (spec.group) return spec.group === "doctors" || spec.group === "apps";
+  return spec.titles.length > 0 && spec.titles.every((t) => !!familyOf(t) || isDoctorTitle(t));
 }

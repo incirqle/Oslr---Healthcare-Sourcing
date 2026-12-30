@@ -80,6 +80,8 @@ export function PersonRow({ p, dir }: { p: FlowPerson; dir: Dir }) {
   const otherRole = dir === "joined" ? p.previous_title : p.current_title;
   const move = moveOf(p);
   const training = dir === "joined" ? move === "homegrown" || p.place_kind === "training" : p.place_kind === "training";
+  // What the facility's own directory says, shown only where it differs from the profile.
+  const directoryTag = p.left_by === "directory" ? "Never closed out on their profile" : dir === "joined" && p.listed === false ? "Not on the directory" : dir === "left" && p.listed === true ? "Still on the directory" : null;
   return (
     <li className="flex items-start gap-3 border-b border-border/60 py-3 last:border-b-0">
       <PersonAvatar name={p.name} src={p.profile_picture_url} className="mt-0.5 h-10 w-10" textClassName="text-[12px]" />
@@ -99,11 +101,12 @@ export function PersonRow({ p, dir }: { p: FlowPerson; dir: Dir }) {
           {other && otherRole ? ` · ${otherRole}` : ""}
           {dir === "left" && p.tenure_months !== null ? ` · stayed ${fmtTenure(p.tenure_months)}` : ""}
         </p>
-        {(training || (dir === "joined" && move !== "external")) && (
+        {(training || directoryTag || (dir === "joined" && move !== "external")) && (
           <p className="mt-1.5 flex flex-wrap gap-1.5">
             {dir === "joined" && move === "homegrown" && <Tag tone="in">Stayed on after training</Tag>}
             {dir === "joined" && move === "internal" && <Tag>Changed title</Tag>}
             {training && otherRole && <Tag>{trainingStage(otherRole)}</Tag>}
+            {directoryTag && <Tag>{directoryTag}</Tag>}
           </p>
         )}
       </div>

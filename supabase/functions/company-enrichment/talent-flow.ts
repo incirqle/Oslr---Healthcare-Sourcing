@@ -44,6 +44,8 @@ export interface TalentFlowPerson {
   linkedin_profile_url: string | null;
   profile_picture_url: string | null;
   headline: string | null;
+  /** Where the profile says they live. Used to tell a real staff member from a profile that only names the facility. */
+  country?: string | null;
   current_title: string | null;
   current_company: string | null;
   current_company_linkedin_url: string | null;
@@ -91,6 +93,8 @@ export interface ClassifyOptions {
    * hires showed no previous employer.
    */
   flow?: boolean;
+  /** Talent Flow: whether a title is the role the report is about, so the role they left is that one. */
+  fits?: (title: string | null) => boolean;
 }
 
 export type ExclusionReason =
@@ -190,6 +194,7 @@ function baseFields(person: Any) {
       person?.linkedin_profile_url ?? null,
     profile_picture_url: bp.profile_picture_permalink ?? null,
     headline: bp.headline ?? null,
+    country: typeof bp.location?.country === "string" && bp.location.country ? bp.location.country : null,
   };
 }
 
@@ -290,19 +295,27 @@ export function classifyHire(person: Any, target: Target, sinceISO: string, opts
  * A DEPARTURE: a past entry at the company that ended on or after
  * `sinceISO`, for someone with no current entry there.
  */
-export function classifyDeparture(person: Any, target: Target, sinceISO: string): Classified {
+export function classifyDeparture(person: Any, target: Target, sinceISO: string, opts: ClassifyOptions = {}): Classified {
   const since = t(sinceISO);
   const { current, past } = employment(person);
   const atTarget = targetPredicate(target, person);
   const exits = past.filter((e) => atTarget(e) && t(e.end_date) >= since).sort(byDateDesc("end_date"));
   if (exits.length === 0) return { keep: false, reason: "no_target_entry" };
-  if (current.some(atTarget)) return { keep: false, reason: "internal_move" };
+  const stillHere = current.filter(atTarget);
+  // Talent Flow: a courtesy title left on the profile is not a job when the main job, started since, is elsewhere.
+  // Why (HSS audit, 2026-12-30): surgeons who moved kept an old affiliation listed and were dropped as "still here".
+  const lastExit = t(exits[0].end_date);
+  const movedOn = opts.flow === true && stillHere.every((e) => e?.is_default !== true) &&
+    current.some((e) => e?.is_default === true && !atTarget(e) && t(e.start_date) >= lastExit - DESTINATION_OVERLAP_DAYS * DAY);
+  if (stillHere.length && !movedOn) return { keep: false, reason: "internal_move" };
 
   // Every role they held there in the window was non-employment → not a departure.
   if (exits.every((e) => NON_EMPLOYEE_TITLE.test(entryTitle(e) ?? ""))) {
     return { keep: false, reason: "non_employee" };
   }
-  const exit = exits.find((e) => !NON_EMPLOYEE_TITLE.test(entryTitle(e) ?? "")) ?? exits[0];
+  const real = exits.filter((e) => !NON_EMPLOYEE_TITLE.test(entryTitle(e) ?? ""));
+  // The role they left is the one the report is about when they held several here.
+  const exit = (opts.fits ? real.find((e) => opts.fits!(entryTitle(e))) : null) ?? real[0] ?? exits[0];
   const exitT = t(exit.end_date);
 
   // Destination: a current role that began around or after the exit.
@@ -310,8 +323,13 @@ export function classifyDeparture(person: Any, target: Target, sinceISO: string)
   const candidates = current.filter((e) =>
     !atTarget(e) && Number.isFinite(t(e.start_date)) && t(e.start_date) >= exitT - DESTINATION_OVERLAP_DAYS * DAY
   );
-  const dest = candidates.find((e) => e?.is_default === true) ??
+  let dest = candidates.find((e) => e?.is_default === true) ??
     candidates.sort(byDateDesc("start_date"))[0] ?? null;
+  if (!dest && opts.flow) {
+    // Nothing dated near the exit: the main job they list now, else the newest one, is where they are.
+    const elsewhere = current.filter((e) => !atTarget(e) && !NON_EMPLOYEE_TITLE.test(entryTitle(e) ?? ""));
+    dest = elsewhere.find((e) => e?.is_default === true) ?? elsewhere.sort(byDateDesc("start_date"))[0] ?? null;
+  }
   const role = classifyRole(entryTitle(exit));
   const starts = past.filter(atTarget).map((e) => t(e.start_date)).filter(Number.isFinite);
   const stintStart = starts.length ? new Date(Math.min(...starts)).toISOString().slice(0, 10) : null;
@@ -366,7 +384,7 @@ export function classifyAll(
     if (key) seen.add(key);
     const c = direction === "hires"
       ? classifyHire(row, target, sinceISO, opts)
-      : classifyDeparture(row, target, sinceISO);
+      : classifyDeparture(row, target, sinceISO, opts);
     if (c.keep) people.push(c.person);
     else excluded[c.reason]++;
   }
@@ -399,4 +417,47 @@ export function topCompanies(
     m.set(k, ex);
   }
   return [...m.values()].sort((a, b) => b.count - a.count).slice(0, limit);
+}
+
+/**
+ * Talent Flow directory check: someone whose profile says they hold the role
+ * here today. Returned in the shape of a departure (the role here as the one
+ * "left", any newer main job elsewhere as where they are), so that a person
+ * who turns out not to be on the facility's directory reads like any leaver.
+ */
+export function classifyCurrent(person: Any, target: Target, fits: (title: string | null) => boolean): { person: TalentFlowPerson; started: string | null } | null {
+  const { current, past } = employment(person);
+  const atTarget = targetPredicate(target, person);
+  const here = current.filter((e) => atTarget(e) && fits(entryTitle(e)) && !isTrainingTitle(entryTitle(e)) && !NON_EMPLOYEE_TITLE.test(entryTitle(e) ?? ""));
+  if (here.length === 0) return null;
+  const role = here.find((e) => e?.is_default === true) ?? here.sort(byDateDesc("start_date"))[0];
+  const starts = [...current, ...past].filter(atTarget).map((e) => t(e.start_date)).filter(Number.isFinite);
+  const stintStart = starts.length ? new Date(Math.min(...starts)).toISOString().slice(0, 10) : null;
+  // A newer job elsewhere is where they likely are. An older one (a faculty appointment held all along) is not.
+  const newer = current.filter((e) => !atTarget(e) && !NON_EMPLOYEE_TITLE.test(entryTitle(e) ?? "") && Number.isFinite(t(e.start_date)) && t(e.start_date) > (t(role.start_date) || 0));
+  const dest = newer.find((e) => e?.is_default === true) ?? newer.sort(byDateDesc("start_date"))[0] ?? null;
+  const r = classifyRole(entryTitle(role));
+  return {
+    started: role?.start_date ?? null,
+    person: {
+      ...baseFields(person),
+      current_title: dest ? entryTitle(dest) : null,
+      current_company: dest ? entryName(dest) : null,
+      current_company_linkedin_url: dest ? entryLinkedIn(dest) : null,
+      current_company_start_date: dest?.start_date ?? null,
+      previous_company: entryName(role),
+      previous_company_linkedin_url: entryLinkedIn(role),
+      previous_title: entryTitle(role),
+      previous_end_date: null,
+      current_company_logo: dest ? entryLogo(dest) : null,
+      current_company_domain: dest ? entryDomain(dest) : null,
+      previous_company_logo: entryLogo(role),
+      previous_company_domain: entryDomain(role),
+      function_category: role?.function_category ?? null,
+      seniority_level: role?.seniority_level ?? null,
+      role_group: r.group,
+      specialty: r.specialty,
+      stint_start_date: stintStart,
+    },
+  };
 }

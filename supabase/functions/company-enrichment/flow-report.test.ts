@@ -41,7 +41,20 @@ Deno.test("flowFilters: title conditions sit in the same arm as the company and 
   const first = f.hires.op === "or" ? f.hires.conditions[0] : f.hires;
   const fields = first.conditions.map((c: { field?: string }) => c.field ?? "or");
   assertEquals(fields, ["experience.employment_details.current.company_id", "experience.employment_details.current.start_date", "or"]);
-  assertEquals(f.departures.conditions[1].type, "not_in");
+  // Left: a past job here that ended in the window. Nothing about the job they hold now, so an old affiliation hides nobody.
+  const left = f.departures.op === "or" ? f.departures.conditions[0] : f.departures;
+  assertEquals(left.conditions.map((c: { field?: string }) => c.field ?? "or"), ["experience.employment_details.past.company_id", "experience.employment_details.past.end_date", "or"]);
+  assertEquals(JSON.stringify(f.departures).includes("not_in"), false);
+});
+
+Deno.test("flowFilters: the doctors exclusions apply to the job held now, never to a whole work history", () => {
+  const m = buildMatcher([1], "Hospital for Special Surgery", "NY");
+  const f = flowFilters(m, "2021-01-01", { group: "doctors", titles: [] });
+  assertEquals(JSON.stringify(f.hires).includes('"(!)"'), true);
+  assertEquals(JSON.stringify(f.departures).includes('"(!)"'), false);
+  assertEquals(fitsSpec("Senior Director, Community and Physician Engagement", { group: "doctors", titles: [] }), false);
+  assertEquals(fitsSpec("Physician Extender", { group: "doctors", titles: [] }), false);
+  assertEquals(fitsSpec("Assistant Attending Anesthesiologist", { group: "doctors", titles: [] }), true);
 });
 
 Deno.test("shapeFlow: drops roles outside the choice and measures tenure for people who left", () => {

@@ -1,3 +1,4 @@
 # company-enrichment
 
 - Talent Flow counting lives in `company-enrichment/flow-report.ts` (title families, lanes) with `classifyAll(..., { flow: true })`; bump `FLOW_RULES` there and in `src/lib/talent-flow.ts` when a rule changes what a report holds, and the page offers an in-place update. Why: saved reports are immutable snapshots, so old rules must be visible and upgradable, and the company panel keeps its stricter default.
+- A Talent Flow report is read in `flow-build.ts` (searches and the site read injected) and checked against the facility's own public directory from `directory.ts` (robots.txt → sitemap, no vendor). The directory only corrects profile data: it flags joiners, removes "leavers" it still lists, and drops bare-title profiles it does not list; it never adds people by itself. Why: profiles naming a famous hospital are mostly not its staff, and a directory is a snapshot of today that proves no dates.

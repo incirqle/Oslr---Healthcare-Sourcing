@@ -8,7 +8,7 @@ export type PlaceKind = "training" | "employer" | "other";
 /** How a joiner arrived: hired from outside, kept on after training here, or already on staff and changed title. */
 export type HireMove = "external" | "homegrown" | "internal";
 /** The rules the page expects a report to have been read with. Older reports are offered an update. */
-export const FLOW_RULES = 2;
+export const FLOW_RULES = 3;
 
 export interface FlowPerson {
   name: string;
@@ -32,6 +32,23 @@ export interface FlowPerson {
   tenure_months: number | null;
   move?: HireMove;
   subspecialty?: string | null;
+  /** Whether the facility's own directory lists them today. Absent when there is no directory or the name can't be checked. */
+  listed?: boolean;
+  /** Left only: the profile never closed the job out; the directory is what shows they are gone. */
+  left_by?: "directory";
+}
+
+/** What reading the facility's own public directory added to a report. */
+export interface DirectoryCheck {
+  source: string;
+  url: string;
+  listed: number;
+  read_at: string;
+  joined_checked: number;
+  joined_listed: number;
+  still_listed: number;
+  found_left: number;
+  unverified: number;
 }
 
 /** Reports read before the lanes existed hold only outside hires. */
@@ -44,6 +61,10 @@ export interface FlowExclusions {
   duplicate: number;
   no_target_entry: number;
   other_role: number;
+  /** Profiles that name the facility but show no sign of being its staff. */
+  unverified?: number;
+  /** "Leavers" the facility's directory still lists. */
+  still_listed?: number;
 }
 
 export interface FlowData {
@@ -54,6 +75,10 @@ export interface FlowData {
   since: string;
   hires: FlowPerson[];
   departures: FlowPerson[];
+  /** Residents and fellows who finished here and went elsewhere. Never counted as left. */
+  alumni?: FlowPerson[];
+  /** Null when the facility has no public directory we could read. Absent on reports read before the check existed. */
+  directory?: DirectoryCheck | null;
   hires_returned: number;
   departures_returned: number;
   hire_total_matched: number | null;
@@ -121,6 +146,8 @@ export interface FlowSlice {
   /** Already on staff and changed title. Shown, never counted as joined. */
   internal: FlowPerson[];
   departures: FlowPerson[];
+  /** Finished training here and moved on. Shown, never counted as left. */
+  alumni: FlowPerson[];
 }
 
 export function sliceFlow(data: FlowData, period: Period | number): FlowSlice {
@@ -130,7 +157,7 @@ export function sliceFlow(data: FlowData, period: Period | number): FlowSlice {
     return !!d && !!bounds && idx(d) >= bounds[0] && idx(d) <= bounds[1];
   };
   const started = data.hires.filter(keep(joinedOn));
-  return { hires: started.filter((p) => moveOf(p) !== "internal"), internal: started.filter((p) => moveOf(p) === "internal"), departures: data.departures.filter(keep(leftOn)) };
+  return { hires: started.filter((p) => moveOf(p) !== "internal"), internal: started.filter((p) => moveOf(p) === "internal"), departures: data.departures.filter(keep(leftOn)), alumni: (data.alumni ?? []).filter(keep(leftOn)) };
 }
 
 export const placeName = (p: FlowPerson, side: Side) => (side === "from" ? p.previous_company : p.current_company)?.trim() || null;

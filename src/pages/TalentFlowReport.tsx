@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ChevronDown, Download, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 
 type Source = "all" | "employer" | "training";
 type StageFilter = "all" | "Fellowship" | "Residency";
-type Tab = "joined" | "left" | "internal";
+type Tab = "joined" | "left" | "alumni" | "internal";
 const CHART_ROWS = 7;
 const LIST_ROWS = 8;
 
@@ -61,12 +61,14 @@ export default function TalentFlowReport() {
 
   const view = useMemo(() => {
     if (!report) return null;
-    const { hires, internal, departures } = sliceFlow(report.data, period);
+    const { hires, internal, departures, alumni } = sliceFlow(report.data, period);
     const trained = fromTraining(hires);
     const experienced = hires.filter((p) => kindOf(p, "from") === "employer");
     const pool = source === "all" ? hires : source === "training" ? trained : experienced;
     return {
-      hires, internal, departures, trained, experienced, pool,
+      hires, internal, departures, alumni, trained, experienced, pool,
+      alumniTo: places(alumni, "to", ["employer", "training"]),
+      offDirectory: hires.filter((p) => p.listed === false),
       outside: hires.filter((p) => moveOf(p) === "external"),
       home: hires.filter((p) => moveOf(p) === "homegrown"),
       chartFrom: pipelineRows(pool, "from", CHART_ROWS), chartTo: pipelineRows(departures, "to", CHART_ROWS),
@@ -127,10 +129,14 @@ export default function TalentFlowReport() {
     [ex.hires.side_role + ex.departures.side_role, "side roles"],
     [ex.hires.non_employee + ex.departures.non_employee, "students, interns and visitors"],
     [ex.hires.other_role + ex.departures.other_role, "people in other roles"],
+    [(ex.hires.unverified ?? 0) + (ex.departures.unverified ?? 0), "profiles that name the facility but show no sign of working there"],
+    [ex.departures.still_listed ?? 0, "people whose profile ended a title here but who are still on the directory"],
   ].filter(([n]) => (n as number) > 0).map(([n, l]) => `${n} ${l}`);
   const exportInput = { facility, label: report.label, period, data: d };
 
-  const list = tab === "joined" ? view.hires : tab === "left" ? view.departures : view.internal;
+  const list = tab === "joined" ? view.hires : tab === "left" ? view.departures : tab === "alumni" ? view.alumni : view.internal;
+  const dirCheck = d.directory ?? null;
+  const dirHost = dirCheck?.source.split("/")[0] ?? "";
   const capList = (key: string, nodes: PlaceNode[]) => (more[key] ? nodes : nodes.slice(0, LIST_ROWS));
   const moreButton = (key: string, total: number, noun: string) => total > LIST_ROWS && (
     <button type="button" onClick={() => setMore((m) => ({ ...m, [key]: !m[key] }))} className="mt-2 w-full rounded-xl border border-border/70 py-2 text-[13px] font-medium text-foreground transition-[background-color,transform] duration-150 ease-out hover:bg-muted/60 active:scale-[0.99]">
@@ -169,7 +175,7 @@ export default function TalentFlowReport() {
           <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-primary/40 bg-primary/10 p-5">
             <div className="min-w-0 flex-1">
               <p className="text-[15px] font-semibold text-foreground">This report can count more people now</p>
-              <p className="mt-0.5 text-[13.5px] leading-relaxed text-muted-foreground">It was read before Talent Flow counted fellows and residents who stayed on, matched every way a title is written, and looked further back for previous employers. Update it to read the profiles again.</p>
+              <p className="mt-0.5 text-[13.5px] leading-relaxed text-muted-foreground">It was read before Talent Flow found leavers who kept an old title on their profile, followed residents and fellows to where they went next, and checked everyone against the facility's own directory. Update it to read the profiles again.</p>
             </div>
             <button type="button" disabled={refresh.isPending} onClick={() => refresh.mutate(report, { onSuccess: () => toast.success("Report updated"), onError: (e) => toast.error(e instanceof Error ? e.message : "The update didn't finish. Try again.") })}
               className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-5 text-[14px] font-semibold text-primary-foreground transition-transform duration-150 ease-out active:scale-[0.97] disabled:opacity-60">
@@ -231,6 +237,26 @@ export default function TalentFlowReport() {
             ]).map((c) => (
               <button key={c.label} type="button" disabled={!c.list.length}
                 onClick={() => open({ dir: "joined", people: c.list, title: c.title, note: c.counted ? undefined : "Promotions and new titles for people already on staff. They are not in the joined count." })}
+                className={cn("flex items-center gap-3 rounded-xl border px-4 py-3 text-left transition-[border-color,background-color,transform] duration-150 ease-out enabled:hover:border-primary/50 enabled:active:scale-[0.98] disabled:opacity-55", c.counted ? "border-border/70 bg-background" : "border-dashed border-border bg-transparent")}>
+                <span className="font-display text-[24px] font-semibold leading-none tabular-nums text-foreground">{c.list.length}</span>
+                <span className="min-w-0">
+                  <span className="block text-[13.5px] font-semibold text-foreground">{c.label}</span>
+                  <span className="block text-[12.5px] leading-snug text-muted-foreground">{c.hint}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-border/70 bg-card p-4 shadow-sm">
+          <p className="mb-3 px-1 text-[13.5px] text-muted-foreground">Who moved on from here</p>
+          <div className={cn("grid gap-2.5", dirCheck ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+            {([
+              { label: "Left a staff role", list: view.departures, dir: "left" as const, hint: "Ended the job here and work elsewhere now", counted: true, title: `Left ${inWhen}`, note: undefined as string | undefined },
+              { label: "Finished training, moved on", list: view.alumni, dir: "left" as const, hint: "Residents and fellows. Not counted as left", counted: false, title: `Finished training at ${facility}, then went elsewhere`, note: "Residents and fellows whose training here ended and who took their next job somewhere else. They are not in the left count." },
+              ...(dirCheck ? [{ label: "Joined, not on the directory", list: view.offDirectory, dir: "joined" as const, hint: `Profile says they work here; ${dirHost} doesn't list them`, counted: false, title: "Joined, but not on the directory today", note: `Their profile names a job here, but ${dirHost} does not list them today. They may have left without saying so, or not be listed yet. They are still in the joined count.` }] : []),
+            ]).map((c) => (
+              <button key={c.label} type="button" disabled={!c.list.length} onClick={() => open({ dir: c.dir, people: c.list, title: c.title, note: c.note, byPlace: c.label.startsWith("Finished") })}
                 className={cn("flex items-center gap-3 rounded-xl border px-4 py-3 text-left transition-[border-color,background-color,transform] duration-150 ease-out enabled:hover:border-primary/50 enabled:active:scale-[0.98] disabled:opacity-55", c.counted ? "border-border/70 bg-background" : "border-dashed border-border bg-transparent")}>
                 <span className="font-display text-[24px] font-semibold leading-none tabular-nums text-foreground">{c.list.length}</span>
                 <span className="min-w-0">
@@ -324,12 +350,42 @@ export default function TalentFlowReport() {
           </div>
         </div>
 
+        {(view.alumni.length > 0 || d.directory !== undefined) && (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Panel title="Where residents and fellows went" hint={view.alumni.length ? `${people(view.alumni.length)} finished training here ${inWhen} and took their next job elsewhere.` : undefined}>
+              <RankList tone="out" rows={capList("alumni", view.alumniTo).map((n) => ({ key: n.key, name: n.name, count: n.count, logo: logoFor(n), sub: n.kind === "training" ? "Went on to more training" : stageMix(peopleAt(view.alumni, "to", n)) }))} empty="Nobody who finished training here in this range lists where they went." onPick={nodePicker(view.alumniTo, "to", view.alumni)} picked={selection?.key} />
+              {moreButton("alumni", view.alumniTo.length, "places")}
+            </Panel>
+            <Panel className="self-start" title="Checked against the facility's own directory" hint={dirCheck ? "Profiles say who worked here. The directory says who is here today." : undefined}>
+              {dirCheck ? (
+                <dl className="divide-y divide-border/60 text-[13.5px]">
+                  {([
+                    [dirCheck.listed.toLocaleString(), <>people listed today on <a href={dirCheck.url} target="_blank" rel="noreferrer" className="font-medium text-foreground underline decoration-border underline-offset-4 transition-colors duration-150 hover:decoration-foreground">{dirCheck.source}</a></>],
+                    [`${dirCheck.joined_listed} of ${dirCheck.joined_checked}`, "people who joined are on it"],
+                    [String(dirCheck.still_listed), "had ended a title here but are still listed, so they are not counted as left"],
+                    ...(dirCheck.found_left ? [[String(dirCheck.found_left), "left without closing the job out on their profile"] as [string, string]] : []),
+                    [String(dirCheck.unverified), "profiles named the facility but showed no sign of working there, and were left out"],
+                  ] as [string, ReactNode][]).map(([n, label], i) => (
+                    <div key={i} className="flex items-baseline gap-4 py-2.5">
+                      <dt className="w-[76px] shrink-0 font-display text-[17px] font-semibold tabular-nums text-foreground">{n}</dt>
+                      <dd className="min-w-0 leading-snug text-muted-foreground">{label}</dd>
+                    </div>
+                  ))}
+                  <p className="pt-3 text-[12.5px] leading-relaxed text-muted-foreground">Read {fmtMonth(dirCheck.read_at)}. A directory shows today only, so it corrects the profiles and never adds a date of its own.</p>
+                </dl>
+              ) : (
+                <p className="py-6 text-[13.5px] leading-relaxed text-muted-foreground">{d.directory === null ? "This facility has no public staff directory we could read, or it lists other roles than this one. The report rests on profiles alone." : "This report was read before the directory check existed."}</p>
+              )}
+            </Panel>
+          </div>
+        )}
+
         <Panel title="People" hint="Everyone in this report for the time range above."
-          action={<Segmented<Tab> label="Direction" value={tab} onChange={setTab} options={[{ value: "joined", label: "Joined", count: view.hires.length }, { value: "left", label: "Left", count: view.departures.length }, ...(view.internal.length ? [{ value: "internal" as const, label: "Changed title", count: view.internal.length }] : [])]} />}>
+          action={<Segmented<Tab> label="Direction" value={tab} onChange={setTab} options={[{ value: "joined", label: "Joined", count: view.hires.length }, { value: "left", label: "Left", count: view.departures.length }, ...(view.alumni.length ? [{ value: "alumni" as const, label: "Finished training", count: view.alumni.length }] : []), ...(view.internal.length ? [{ value: "internal" as const, label: "Changed title", count: view.internal.length }] : [])]} />}>
           {list.length === 0 ? (
             <p className="py-10 text-center text-[14px] text-muted-foreground">Nobody in this range.</p>
           ) : (
-            <ul className="grid gap-x-6 md:grid-cols-2">{list.map((p, i) => <PersonRow key={`${p.linkedin_profile_url ?? p.name}-${i}`} p={p} dir={tab === "left" ? "left" : "joined"} />)}</ul>
+            <ul className="grid gap-x-6 md:grid-cols-2">{list.map((p, i) => <PersonRow key={`${p.linkedin_profile_url ?? p.name}-${i}`} p={p} dir={tab === "left" || tab === "alumni" ? "left" : "joined"} />)}</ul>
           )}
         </Panel>
 
