@@ -21,7 +21,9 @@ function Tip({ active, payload, label }: { active?: boolean; payload?: { name: s
 }
 
 /** Joined above the line, left below it, so growth and loss read at a glance. */
-export function TimelineChart({ rows }: { rows: Bucket[] }) {
+export function TimelineChart({ rows, onPick }: { rows: Bucket[]; onPick?: (bucket: Bucket, dir: "joined" | "left") => void }) {
+  const pick = (dir: "joined" | "left") => (_: unknown, i: number) => { const b = rows[i]; if (b && b[dir] > 0) onPick?.(b, dir); };
+  const hand = onPick ? "cursor-pointer" : undefined;
   const data = rows.map((r) => ({ label: r.label, Joined: r.joined, Left: -r.left }));
   return (
     <div className="h-[260px] w-full">
@@ -32,8 +34,8 @@ export function TimelineChart({ rows }: { rows: Bucket[] }) {
           <YAxis tick={AXIS} tickLine={false} axisLine={false} allowDecimals={false} tickFormatter={(v: number) => String(Math.abs(v))} />
           <Tooltip content={<Tip />} cursor={{ fill: "hsl(var(--muted) / 0.5)" }} />
           <ReferenceLine y={0} stroke="hsl(var(--border))" />
-          <Bar dataKey="Joined" stackId="a" fill={IN} radius={[5, 5, 0, 0]} animationDuration={450} />
-          <Bar dataKey="Left" stackId="a" fill={OUT} radius={[5, 5, 0, 0]} animationDuration={450} />
+          <Bar dataKey="Joined" stackId="a" fill={IN} radius={[5, 5, 0, 0]} animationDuration={450} onClick={pick("joined")} className={hand} />
+          <Bar dataKey="Left" stackId="a" fill={OUT} radius={[5, 5, 0, 0]} animationDuration={450} onClick={pick("left")} className={hand} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -67,7 +69,7 @@ export function HeadcountChart({ series }: { series: { date: string; employee_co
 }
 
 /** Ring with the split beside it. */
-export function MixRing({ rows, tone }: { rows: { key: string; label: string; count: number }[]; tone: "in" | "out" }) {
+export function MixRing({ rows, tone, onPick }: { rows: { key: string; label: string; count: number }[]; tone: "in" | "out"; onPick?: (key: string) => void }) {
   const total = rows.reduce((n, r) => n + r.count, 0);
   const base = tone === "in" ? "var(--primary)" : "var(--flow-out)";
   const shade = (i: number) => (rows[i].key === "unlisted" ? "hsl(var(--muted-foreground) / 0.28)" : `hsl(${base} / ${[1, 0.6, 0.32][i] ?? 0.2})`);
@@ -78,7 +80,7 @@ export function MixRing({ rows, tone }: { rows: { key: string; label: string; co
         <ResponsiveContainer>
           <PieChart>
             <Pie data={rows} dataKey="count" nameKey="label" innerRadius={44} outerRadius={64} paddingAngle={2} strokeWidth={0} startAngle={90} endAngle={-270} animationDuration={500}>
-              {rows.map((r, i) => <Cell key={r.key} fill={shade(i)} />)}
+              {rows.map((r, i) => <Cell key={r.key} fill={shade(i)} className={onPick ? "cursor-pointer outline-none" : undefined} onClick={() => onPick?.(r.key)} />)}
             </Pie>
           </PieChart>
         </ResponsiveContainer>
@@ -87,32 +89,47 @@ export function MixRing({ rows, tone }: { rows: { key: string; label: string; co
           <span className="mt-1 text-[11.5px] text-muted-foreground">people</span>
         </div>
       </div>
-      <ul className="min-w-0 flex-1 space-y-2">
-        {rows.map((r, i) => (
-          <li key={r.key} className="flex items-center gap-2.5 text-[13px]">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: shade(i) }} />
-            <span className="min-w-0 flex-1 text-foreground">{r.label}</span>
-            <span className="tabular-nums text-muted-foreground">{Math.round((r.count / total) * 100)}%</span>
-            <span className="w-7 text-right font-semibold tabular-nums text-foreground">{r.count}</span>
-          </li>
-        ))}
+      <ul className="min-w-0 flex-1 space-y-0.5">
+        {rows.map((r, i) => {
+          const body = (
+            <>
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: shade(i) }} />
+              <span className="min-w-0 flex-1 text-foreground">{r.label}</span>
+              <span className="tabular-nums text-muted-foreground">{Math.round((r.count / total) * 100)}%</span>
+              <span className="w-7 text-right font-semibold tabular-nums text-foreground">{r.count}</span>
+            </>
+          );
+          return (
+            <li key={r.key}>
+              {onPick
+                ? <button type="button" onClick={() => onPick(r.key)} aria-label={`${r.label}, ${r.count} people. See who.`} className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] transition-[background-color,transform] duration-150 ease-out hover:bg-muted/60 active:scale-[0.99]">{body}</button>
+                : <div className="flex items-center gap-2.5 px-2 py-1.5 text-[13px]">{body}</div>}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
 }
 
 /** Simple upright bars for tenure bands and similar small counts. */
-export function BandChart({ rows }: { rows: { label: string; count: number }[] }) {
+export function BandChart({ rows, onPick }: { rows: { label: string; count: number }[]; onPick?: (index: number) => void }) {
   const max = Math.max(1, ...rows.map((r) => r.count));
   return (
     <div className="grid h-[180px] items-end gap-2" style={{ gridTemplateColumns: `repeat(${rows.length}, minmax(0, 1fr))` }}>
-      {rows.map((r) => (
-        <div key={r.label} className="flex h-full flex-col items-center justify-end gap-1.5">
-          <span className="text-[13px] font-semibold tabular-nums text-foreground">{r.count}</span>
-          <span className="band-fill w-full max-w-[56px] rounded-t-lg bg-[hsl(var(--flow-out))]" style={{ height: `${Math.max(2, (r.count / max) * 72)}%`, opacity: r.count ? 0.9 : 0.25 }} />
-          <span className="text-center text-[12px] leading-tight text-muted-foreground">{r.label}</span>
-        </div>
-      ))}
+      {rows.map((r, i) => {
+        const body = (
+          <>
+            <span className="text-[13px] font-semibold tabular-nums text-foreground">{r.count}</span>
+            <span className="band-fill w-full max-w-[56px] rounded-t-lg bg-[hsl(var(--flow-out))]" style={{ height: `${Math.max(2, (r.count / max) * 72)}%`, opacity: r.count ? 0.9 : 0.25 }} />
+            <span className="text-center text-[12px] leading-tight text-muted-foreground">{r.label}</span>
+          </>
+        );
+        const cls = "flex h-full flex-col items-center justify-end gap-1.5";
+        return onPick && r.count > 0
+          ? <button key={r.label} type="button" onClick={() => onPick(i)} aria-label={`${r.label}, ${r.count} people. See who.`} className={`${cls} rounded-lg transition-[background-color,transform] duration-150 ease-out hover:bg-muted/60 active:scale-[0.98]`}>{body}</button>
+          : <div key={r.label} className={cls}>{body}</div>;
+      })}
     </div>
   );
 }

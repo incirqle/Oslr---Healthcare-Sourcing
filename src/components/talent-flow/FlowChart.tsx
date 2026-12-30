@@ -1,7 +1,8 @@
 /**
  * The talent pipeline: where people came from (left), the facility (center),
  * where they went (right). Ribbon thickness is people. Full names, never cut
- * off. Hover lights one path; a click pins it and filters the people list.
+ * off. Hover lights one path; a click pins it and opens the people behind it.
+ * The rows on each side add up to the number in the middle.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { OrgLogo, faviconUrl } from "@/components/search/Avatars";
@@ -120,7 +121,11 @@ function Node({ n, side, style, lit, dim, pinned, onHover, onPick }: {
   n: PlaceNode; side: Side; style: React.CSSProperties; lit: boolean; dim: boolean; pinned: boolean;
   onHover: (k: string | null) => void; onPick: () => void;
 }) {
-  const sub = n.rest ? (side === "from" ? "Smaller feeders, added up" : "Smaller destinations, added up") : KIND_LABEL[n.kind][side];
+  const sub = n.special === "home" ? "Trained here, then stayed on"
+    : n.special === "rest" ? "Added up. Open to see each one"
+    : n.special === "other" ? "Added up. Open to see each one"
+    : n.special === "unlisted" ? "Nothing listed on their profile"
+    : KIND_LABEL[n.kind][side];
   return (
     <button
       type="button"
@@ -128,7 +133,7 @@ function Node({ n, side, style, lit, dim, pinned, onHover, onPick }: {
       onPointerLeave={(e) => e.pointerType === "mouse" && onHover(null)}
       onClick={onPick}
       aria-pressed={pinned}
-      aria-label={`${n.name}, ${n.count} ${side === "from" ? "came from here" : "went here"}`}
+      aria-label={`${n.name}, ${n.count} ${side === "from" ? "came from here" : "went here"}. See who.`}
       title={n.name}
       style={{ ...style, height: ROW }}
       className={cn(
@@ -139,8 +144,8 @@ function Node({ n, side, style, lit, dim, pinned, onHover, onPick }: {
         dim && "opacity-40",
       )}
     >
-      {n.rest
-        ? <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-[13px] font-semibold text-muted-foreground">+</span>
+      {n.special && n.special !== "home"
+        ? <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-[13px] font-semibold text-muted-foreground">{n.special === "unlisted" ? "?" : "+"}</span>
         : <OrgLogo name={n.name} src={n.logo} fallbackSrc={faviconUrl(n.domain)} className="h-9 w-9 rounded-lg" textClassName="text-[11px]" />}
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[13px] font-medium leading-[1.2] text-foreground">{n.name}</span>

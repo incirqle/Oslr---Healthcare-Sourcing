@@ -74,6 +74,25 @@ export function useDeleteFlowReport() {
   });
 }
 
+/**
+ * Re-read a saved report with the current matching rules. The same report is
+ * updated in place for the whole workspace; nothing else about it changes.
+ */
+export function useRefreshFlowReport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (r: FlowReport) => {
+      const scope: Scope = { entity_ids: r.facility?.crustdata_entity_ids ?? [r.facility_company_id], company_id: r.facility_company_id, company_name: r.facility_name };
+      const spec: FlowSpec = r.titles?.length ? { group: null, titles: r.titles } : { group: r.role_group as PullGroup, titles: [] };
+      return call<{ report_id: string; refreshed?: boolean }>({ action: "flow_report", refresh: true, ...scope, ...specBody(spec) });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["talent_flow_report"] });
+      qc.invalidateQueries({ queryKey: ["talent_flow_reports"] });
+    },
+  });
+}
+
 interface Scope { entity_ids: number[]; company_id: number; company_name: string }
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
@@ -91,7 +110,7 @@ export function useFlowCount(scope: Scope | null, spec: FlowSpec | null) {
     queryKey: ["talent_flow_count", scope ? facilityKey(scope.company_id) : null, spec ? specKey(spec) : null],
     enabled: !!scope && !!spec,
     staleTime: Infinity,
-    queryFn: async () => (await call<{ count: { hires: number | null; departures: number | null; limit: number } }>({ action: "flow_count", ...scope!, ...specBody(spec!) })).count,
+    queryFn: async () => (await call<{ count: { hires: number | null; departures: number | null; limit: number; includes?: string[] } }>({ action: "flow_count", ...scope!, ...specBody(spec!) })).count,
   });
 }
 

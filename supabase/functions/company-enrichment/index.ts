@@ -43,7 +43,7 @@ import { buildRoster, type RosterExclusion, type RosterPerson, sitesFromRegions 
 import { GROUP_DEFS, groupFilter, isPullGroup, movementFilters, PULL_GROUPS, PULL_PAGE_SIZE, type PullGroup } from "./groups.ts";
 import { classifyEmploymentModel } from "../_shared/clinician-engine/employment-model.ts";
 import { hasCompanyBaseEvidence } from "./cache-quality.ts";
-import { FLOW_LIMIT, FLOW_MONTHS, FLOW_PAGE, flowFilters, type FlowSpec, parseSpec, shapeFlow, specKey, specLabel } from "./flow-report.ts";
+import { FLOW_LIMIT, FLOW_MONTHS, FLOW_PAGE, FLOW_RULES, flowFilters, type FlowSpec, parseSpec, searchPhrases, shapeFlow, specKey, specLabel } from "./flow-report.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { resolveCaller } from "../_shared/clinician-engine/lib/auth.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
@@ -413,11 +413,15 @@ async function buildFlow(base: Base, spec: FlowSpec) {
     personSearchAll({ filters: f.hires, sorts: [{ field: "experience.employment_details.start_date", order: "desc" }], fields: PERSON_FIELDS }, FLOW_LIMIT),
     personSearchAll({ filters: f.departures, fields: PERSON_FIELDS }, FLOW_LIMIT),
   ]);
-  const hires = classifyAll(h.rows, m, since, "hires");
+  // Flow mode keeps fellows who stayed on and title changes, labelled, so every joiner is accounted for.
+  const hires = classifyAll(h.rows, m, since, "hires", { flow: true });
   const deps = classifyAll(d.rows, m, since, "departures");
   const sh = shapeFlow(hires.people, "hires", spec);
   const sd = shapeFlow(deps.people, "departures", spec);
   return {
+    rules: FLOW_RULES,
+    matched_titles: spec.group ? [] : searchPhrases(spec),
+    moves: sh.moves,
     window_months: FLOW_MONTHS,
     since,
     hires: sh.people,
@@ -549,10 +553,10 @@ Deno.serve(async (req) => {
       const sk = specKey(spec);
 
       if (action === "flow_count") {
-        const count = await cached(supabase, `v${SCHEMA_VERSION}:flowcount:${key}:${sk}`, TTL.preview, base!.company_id, async () => {
+        const count = await cached(supabase, `v${SCHEMA_VERSION}:flowcount${FLOW_RULES}:${key}:${sk}`, TTL.preview, base!.company_id, async () => {
           const f = flowFilters(matcherOf(base!), isoMonthsAgo(FLOW_MONTHS), spec);
           const [hires, departures] = await Promise.all([countOf(f.hires), countOf(f.departures)]);
-          return { hires, departures, window_months: FLOW_MONTHS, limit: FLOW_LIMIT };
+          return { hires, departures, window_months: FLOW_MONTHS, limit: FLOW_LIMIT, includes: spec.group ? [] : searchPhrases(spec) };
         });
         return json({ count });
       }
@@ -567,11 +571,23 @@ Deno.serve(async (req) => {
       const facilityKey = String(base!.company_id);
       const { data: existing } = await supabase.from("talent_flow_reports").select("id")
         .eq("company_id", workspaceId).eq("facility_key", facilityKey).eq("spec_key", sk).maybeSingle();
-      if (existing?.id) return json({ report_id: existing.id, existing: true });
+      // An explicit update re-reads a saved report with the current rules; anything else opens the saved one.
+      const refresh = body?.refresh === true && !!existing?.id;
+      if (existing?.id && !refresh) return json({ report_id: existing.id, existing: true });
 
-      const flow = await cached(supabase, `v${SCHEMA_VERSION}:flow:${key}:${sk}`, TTL.movement, base!.company_id, () => buildFlow(base!, spec));
+      const flow = await cached(supabase, `v${SCHEMA_VERSION}:flow${FLOW_RULES}:${key}:${sk}`, TTL.movement, base!.company_id, () => buildFlow(base!, spec));
       if (flow.hires.length + flow.departures.length === 0) {
         return json({ error: "Nobody joined or left in that role in the last five years. Try a broader title." });
+      }
+      // Joined is people new to the role here: hired from outside or kept on after training. Title changes are held apart.
+      const joinedCount = flow.hires.filter((p) => p.move !== "internal").length;
+      if (refresh) {
+        const { cached: _rc, ...fresh } = flow;
+        const { error: upErr } = await supabase.from("talent_flow_reports")
+          .update({ hires_count: joinedCount, departures_count: flow.departures.length, data: fresh })
+          .eq("id", existing!.id).eq("company_id", workspaceId);
+        if (upErr) throw new Error(upErr.message);
+        return json({ report_id: existing!.id, existing: true, refreshed: true });
       }
       let groups: unknown = null;
       try {
@@ -593,7 +609,7 @@ Deno.serve(async (req) => {
         titles: spec.titles,
         label: specLabel(spec),
         window_months: FLOW_MONTHS,
-        hires_count: flow.hires.length,
+        hires_count: joinedCount,
         departures_count: flow.departures.length,
         facility: { ...facility, groups },
         data,

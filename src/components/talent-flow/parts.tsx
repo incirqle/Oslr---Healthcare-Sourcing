@@ -41,16 +41,17 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
   );
 }
 
-export function Stat({ label, value, sub, tone = "plain", i = 0 }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "in" | "out" | "plain"; i?: number }) {
+export function Stat({ label, value, sub, tone = "plain", i = 0, onClick }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "in" | "out" | "plain"; i?: number; onClick?: () => void }) {
+  const Box = onClick ? "button" : "div";
   return (
-    <div className="rise rounded-2xl border border-border/70 bg-card px-5 py-4 shadow-sm" style={{ ["--i" as string]: i }}>
+    <Box {...(onClick ? { type: "button" as const, onClick } : {})} className={cn("rise block w-full rounded-2xl border border-border/70 bg-card px-5 py-4 text-left shadow-sm", onClick && "transition-[border-color,box-shadow,transform] duration-150 ease-out hover:border-primary/50 hover:shadow-md active:scale-[0.98]")} style={{ ["--i" as string]: i }}>
       <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
         {tone !== "plain" && <span className={cn("h-2 w-2 rounded-full", tone === "in" ? "bg-primary" : "bg-[hsl(var(--flow-out))]")} />}
         {label}
       </p>
       <div className="mt-2 font-display text-[30px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-foreground">{value}</div>
       {sub && <p className="mt-2 text-[13px] leading-snug text-muted-foreground">{sub}</p>}
-    </div>
+    </Box>
   );
 }
 

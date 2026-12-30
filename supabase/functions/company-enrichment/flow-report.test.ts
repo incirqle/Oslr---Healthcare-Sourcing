@@ -1,5 +1,6 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { fitsSpec, flowFilters, parseSpec, placeKind, shapeFlow, specKey, specLabel } from "./flow-report.ts";
+import { fitsSpec, flowFilters, flowSpecialty, parseSpec, placeKind, searchPhrases, shapeFlow, specKey, specLabel, spellings } from "./flow-report.ts";
+import { classifyAll } from "./talent-flow.ts";
 import { buildMatcher } from "./matching.ts";
 
 Deno.test("parseSpec: titles win over group, cleaned, deduped, capped, sorted", () => {
@@ -53,4 +54,71 @@ Deno.test("shapeFlow: drops roles outside the choice and measures tenure for peo
   assertEquals(left.other_role, 1);
   assertEquals(left.people[0].tenure_months, 36);
   assertEquals(left.people[0].place_kind, "training");
+});
+
+Deno.test("typed titles: both spellings and the whole title family are searched, and only people who hold the job count", () => {
+  const ortho = { group: null, titles: ["orthopedic surgeon"] };
+  assertEquals(spellings("pediatric orthopedic nurse").sort(), ["paediatric orthopaedic nurse", "paediatric orthopedic nurse", "pediatric orthopaedic nurse", "pediatric orthopedic nurse"]);
+  assertEquals(searchPhrases(ortho).includes("orthopaedic"), true);
+  assertEquals(searchPhrases(ortho).includes("spinal surgeon"), true);
+  assertEquals(searchPhrases({ group: null, titles: ["or nurse"] }), ["or nurse"]);
+  // Titles the first HSS report missed (2026-12-30).
+  for (const t of ["Orthopaedic Surgeon", "Associate Attending Orthopaedic Surgeon", "Hand and Upper Extremity Surgeon", "Spinal Surgeon", "Sports Medicine and Shoulder Surgeon", "Adult reconstruction surgeon", "Professor of Clinical Orthopaedic Surgery", "Attending Orthopedic Surgery"]) {
+    assertEquals(fitsSpec(t, ortho), true, t);
+  }
+  for (const t of ["Orthopaedic Surgery Resident", "Orthopaedic Surgery Fellow, Foot and Ankle", "Orthopedic Physician Assistant", "Orthopaedic Surgery Coordinator", "Primary Sports Medicine Physician", "Orthopedic Nurse"]) {
+    assertEquals(fitsSpec(t, ortho), false, t);
+  }
+  assertEquals(fitsSpec("Paediatric Nurse", { group: null, titles: ["pediatric nurse"] }), true);
+});
+
+Deno.test("doctors: academic rank is not an assistant job", () => {
+  const docs = { group: "doctors" as const, titles: [] };
+  assertEquals(fitsSpec("Assistant Attending Anesthesiologist", docs), true);
+  assertEquals(fitsSpec("Associate Attending Orthopaedic Surgeon", docs), true);
+  assertEquals(fitsSpec("Medical Assistant", docs), false);
+  assertEquals(fitsSpec("Research Assistant, Orthopaedic Surgery", docs), false);
+  const f = flowFilters(buildMatcher([1], "Hospital for Special Surgery", "NY"), "2021-01-01", docs);
+  const first = f.hires.op === "or" ? f.hires.conditions[0] : f.hires;
+  const nots = first.conditions.filter((c: { type?: string }) => c.type === "(!)").map((c: { value: string }) => c.value);
+  assertEquals(nots.includes("assistant") || nots.includes("associate"), false);
+  assertEquals(nots.includes("physician assistant"), true);
+});
+
+Deno.test("flowSpecialty: subspecialty titles file under their specialty", () => {
+  assertEquals(flowSpecialty("Spinal Surgeon").specialty, "Orthopaedics");
+  assertEquals(flowSpecialty("Hand and Upper Extremity Surgeon"), { specialty: "Orthopaedics", subspecialty: "Hand & Upper Extremity" });
+  assertEquals(flowSpecialty("Professor of Orthopedic Surgery").specialty, "Orthopaedics");
+  assertEquals(flowSpecialty("Primary Sports Medicine Physician").specialty, "Sports medicine");
+});
+
+// deno-lint-ignore no-explicit-any
+const row = (current: any[], past: any[]) => ({ crustdata_person_id: Math.random(), basic_profile: { name: "A" }, experience: { employment_details: { current, past } } });
+const HSS = new Set([1]);
+
+Deno.test("flow mode: a fellow who stays on is homegrown, a re-title is internal, an outside hire is external; the company panel still drops the first two", () => {
+  const stayed = row(
+    [{ company_id: 1, name: "HSS", title: "Attending Spine Surgeon", start_date: "2025-08-01", is_default: true }],
+    [{ company_id: 1, name: "HSS", title: "Clinical Fellow Spine Surgery", start_date: "2024-08-01", end_date: "2025-07-31" }, { company_id: 2, name: "Elsewhere", title: "Resident", start_date: "2019-07-01", end_date: "2024-06-30" }],
+  );
+  const retitled = row(
+    [{ company_id: 1, name: "HSS", title: "Associate Professor of Orthopaedic Surgery", start_date: "2023-08-01", is_default: true }],
+    [{ company_id: 1, name: "HSS", title: "Assistant Professor Orthopaedic Surgery", start_date: "2016-08-01", end_date: "2023-08-01" }],
+  );
+  const outside = row(
+    [{ company_id: 1, name: "HSS", title: "Orthopaedic Surgeon", start_date: "2024-09-01", is_default: true }],
+    [{ company_id: 3, name: "Maimonides", title: "Orthopaedic Surgeon", start_date: "2015-01-01", end_date: "2021-01-01" }],
+  );
+  const flow = classifyAll([stayed, retitled, outside], HSS, "2021-12-30", "hires", { flow: true });
+  assertEquals(flow.people.map((p) => [p.move, p.previous_company, p.previous_title]), [
+    ["homegrown", "HSS", "Clinical Fellow Spine Surgery"],
+    ["external", "Maimonides", "Orthopaedic Surgeon"], // found across a gap of more than two years
+    ["internal", "HSS", "Assistant Professor Orthopaedic Surgery"],
+  ]);
+  const panel = classifyAll([stayed, retitled, outside], HSS, "2021-12-30", "hires");
+  assertEquals(panel.excluded.internal_move, 2);
+  assertEquals(panel.people.map((p) => [p.move, p.previous_company]), [[undefined, null]]);
+  const shaped = shapeFlow(flow.people, "hires", { group: null, titles: ["orthopedic surgeon"] });
+  assertEquals(shaped.moves, { external: 1, homegrown: 1, internal: 1 });
+  assertEquals(shaped.people.find((p) => p.move === "homegrown")!.place_kind, "training");
 });

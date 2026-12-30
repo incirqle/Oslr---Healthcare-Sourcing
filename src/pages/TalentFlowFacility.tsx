@@ -134,7 +134,7 @@ export default function TalentFlowFacility() {
                         ))}
                       </ul>
                     )}
-                    <p className="mt-2 text-[12.5px] text-muted-foreground">A person counts when their title at this facility contains any of these. Up to {MAX_TITLES}.</p>
+                    <p className="mt-2 text-[12.5px] text-muted-foreground">Both spellings and the titles that mean the same job are counted too, so "orthopedic surgeon" also finds orthopaedic, spine, hand and joint surgeons. Up to {MAX_TITLES}.</p>
                   </div>
                 </div>
 
@@ -152,9 +152,10 @@ export default function TalentFlowFacility() {
                           </div>
                         ))}
                       </div>
+                      {(count.data?.includes?.length ?? 0) > titles.length && <p className="mt-3 text-[12.5px] leading-relaxed text-muted-foreground">Searching for: {count.data!.includes!.join(", ")}.</p>}
                       {count.error && <p className="mt-2 text-[13px] text-destructive">The count didn't load. You can still pull the report.</p>}
                       <p className="mt-3 text-[12.5px] leading-relaxed text-muted-foreground">
-                        Before promotions, side roles and students are taken out.
+                        Profiles found, before trainees, side roles and other jobs with a similar title are taken out.
                         {overLimit && ` The report reads the ${limit} most recent each way.`}
                       </p>
                     </div>

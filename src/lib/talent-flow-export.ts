@@ -4,7 +4,7 @@
  * exporting never asks the server for anything.
  */
 import jsPDF from "jspdf";
-import { fmtTenure, joinedOn, kindMix, leftOn, places, type FlowData, type FlowPerson, type PlaceNode, sliceFlow, tenureSpread } from "@/lib/talent-flow";
+import { fmtTenure, fromTraining, joinedOn, kindMix, leftOn, moveOf, type Period, periodLabel, places, type FlowData, type FlowPerson, type PlaceNode, sliceFlow, tenureSpread, trainingStage } from "@/lib/talent-flow";
 
 const INK: [number, number, number] = [17, 24, 39];
 const MUTED: [number, number, number] = [107, 114, 128];
@@ -25,7 +25,10 @@ function clean(s: unknown): string {
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "report";
 const month = (iso: string | null | undefined) => (iso ?? "").slice(0, 7);
 
-export interface ExportInput { facility: string; label: string; rangeLabel: string; months: number; data: FlowData }
+export interface ExportInput { facility: string; label: string; period: Period; data: FlowData }
+
+const HOW: Record<string, string> = { external: "Hired from outside", homegrown: "Trained here and stayed on", internal: "Already here, changed title (not counted as joined)" };
+const came = (p: FlowPerson) => (moveOf(p) === "homegrown" ? "Trained here" : moveOf(p) === "internal" ? "Already here" : p.previous_company ? `From ${p.previous_company}` : "Previous employer not listed");
 
 function save(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -45,11 +48,13 @@ function cell(v: unknown): string {
 }
 
 export function buildFlowCsv(x: ExportInput): { csv: string; filename: string } {
-  const { hires, departures } = sliceFlow(x.data, x.months);
+  const { hires, internal, departures } = sliceFlow(x.data, x.period);
   const kind = (p: FlowPerson) => ({ employer: "Health system or practice", training: "Training", other: "Outside clinical work" }[p.place_kind ?? ""] ?? "");
-  const rows: unknown[][] = [["Move", "Name", `Role at ${x.facility}`, "Month", "Came from / went to", "Role there", "Type", "Time here before leaving", "Specialty", "Profile"]];
-  for (const p of hires) rows.push(["Joined", p.name, p.current_title, month(joinedOn(p)), p.previous_company, p.previous_title, kind(p), "", p.specialty, p.linkedin_profile_url]);
-  for (const p of departures) rows.push(["Left", p.name, p.previous_title, month(leftOn(p)), p.current_company, p.current_title, kind(p), p.tenure_months === null ? "" : fmtTenure(p.tenure_months), p.specialty, p.linkedin_profile_url]);
+  const stage = (p: FlowPerson, title: string | null) => (p.place_kind === "training" && title ? trainingStage(title) : "");
+  const rows: unknown[][] = [["Move", "How", "Name", `Role at ${x.facility}`, "Month", "Came from / went to", "Role there", "Type", "Training stage", "Time here before leaving", "Specialty", "Focus", "Profile"]];
+  for (const p of hires) rows.push(["Joined", HOW[moveOf(p)], p.name, p.current_title, month(joinedOn(p)), p.previous_company, p.previous_title, kind(p), stage(p, p.previous_title), "", p.specialty, p.subspecialty, p.linkedin_profile_url]);
+  for (const p of internal) rows.push(["Changed title", HOW.internal, p.name, p.current_title, month(joinedOn(p)), p.previous_company, p.previous_title, "", "", "", p.specialty, p.subspecialty, p.linkedin_profile_url]);
+  for (const p of departures) rows.push(["Left", "", p.name, p.previous_title, month(leftOn(p)), p.current_company, p.current_title, kind(p), stage(p, p.current_title), p.tenure_months === null ? "" : fmtTenure(p.tenure_months), p.specialty, p.subspecialty, p.linkedin_profile_url]);
   return { csv: rows.map((r) => r.map(cell).join(",")).join("\n"), filename: `${slug(`${x.facility}-${x.label}`)}-talent-flow.csv` };
 }
 
@@ -60,7 +65,7 @@ export function downloadFlowCsv(x: ExportInput) {
 
 export function buildFlowPdf(x: ExportInput): { doc: jsPDF; filename: string } {
   const doc = new jsPDF({ unit: "pt", format: "letter" });
-  const { hires, departures } = sliceFlow(x.data, x.months);
+  const { hires, internal, departures } = sliceFlow(x.data, x.period);
   let y = 56, page = 1;
   const footer = () => {
     doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...MUTED);
@@ -78,7 +83,7 @@ export function buildFlowPdf(x: ExportInput): { doc: jsPDF; filename: string } {
 
   text("TALENT FLOW", MX, { size: 9, bold: true, color: MUTED }); y += 22;
   text(x.facility, MX, { size: 20, bold: true, maxW: W - MX * 2 }); y += 18;
-  text(`${x.label} · last ${x.rangeLabel}`, MX, { size: 11, color: MUTED }); y += 26;
+  text(`${x.label} · ${periodLabel(x.period)}`, MX, { size: 11, color: MUTED }); y += 26;
 
   const t = tenureSpread(departures);
   const stats: [string, string][] = [["Joined", String(hires.length)], ["Left", String(departures.length)], ["Net", `${hires.length - departures.length >= 0 ? "+" : "-"}${Math.abs(hires.length - departures.length)}`], ["Typical stay before leaving", fmtTenure(t.median)]];
@@ -89,6 +94,8 @@ export function buildFlowPdf(x: ExportInput): { doc: jsPDF; filename: string } {
     doc.setFont("helvetica", "bold"); doc.setFontSize(17); doc.setTextColor(...INK); doc.text(clean(v), MX + i * cw + 10, y + 40);
   });
   y += 70;
+  const home = hires.filter((p) => moveOf(p) === "homegrown").length;
+  text(`Of ${hires.length} who joined: ${hires.length - home} hired from outside, ${home} trained here and stayed on.${internal.length ? ` ${internal.length} more changed title here and are not counted.` : ""}`, MX, { size: 9.5, color: MUTED, maxW: W - MX * 2 }); y += 8;
 
   const ranked = (title: string, nodes: PlaceNode[], color: [number, number, number], extra?: (n: PlaceNode) => string) => {
     if (!nodes.length) return;
@@ -104,8 +111,8 @@ export function buildFlowPdf(x: ExportInput): { doc: jsPDF; filename: string } {
       y += 17;
     }
   };
-  ranked("Where hires came from: health systems and practices", places(hires, "from", ["employer"]), MINT);
-  ranked("Where hires came from: training programs", places(hires, "from", ["training"]), MINT);
+  ranked("Where hires came from: health systems and practices", places(hires.filter((p) => !fromTraining([p]).length), "from", ["employer"]), MINT);
+  ranked("Where hires came from: training programs", places(fromTraining(hires), "from"), MINT, (n) => (n.special === "home" ? "trained here" : ""));
   ranked("Where people went", places(departures, "to", ["employer", "training"]), AMBER, (n) => (n.avgTenure === null ? "" : `stayed ${fmtTenure(n.avgTenure)}`));
 
   const mix = kindMix(hires, "from");
@@ -124,15 +131,16 @@ export function buildFlowPdf(x: ExportInput): { doc: jsPDF; filename: string } {
       text(month(dir === "in" ? joinedOn(p) : leftOn(p)), W - MX, { color: MUTED, align: "right" });
       y += 12;
       const other = dir === "in" ? p.previous_company : p.current_company;
-      text(dir === "in" ? (other ? `From ${other}` : "Previous employer not listed") : other ? `Now at ${other}` : "New employer not listed", MX, { size: 8.5, color: MUTED, maxW: W - MX * 2 });
+      text(dir === "in" ? `${came(p)}${p.previous_title && moveOf(p) !== "external" ? ` · ${p.previous_title}` : ""}` : other ? `Now at ${other}` : "New employer not listed", MX, { size: 8.5, color: MUTED, maxW: W - MX * 2 });
       y += 15;
     }
   };
   people(`Joined (${hires.length})`, hires, "in");
+  people(`Changed title here, not counted as joined (${internal.length})`, internal, "in");
   people(`Left (${departures.length})`, departures, "out");
 
   need(40); y += 10;
-  text(`Built from public professional profiles read on ${x.data.pulled_at.slice(0, 10)}. Promotions, side roles, students and visitors are left out.`, MX, { size: 8.5, color: MUTED, maxW: W - MX * 2 });
+  text(`Built from public professional profiles read on ${x.data.pulled_at.slice(0, 10)}. Side roles, students and visitors are left out.`, MX, { size: 8.5, color: MUTED, maxW: W - MX * 2 });
   footer();
   return { doc, filename: `${slug(`${x.facility}-${x.label}`)}-talent-flow.pdf` };
 }

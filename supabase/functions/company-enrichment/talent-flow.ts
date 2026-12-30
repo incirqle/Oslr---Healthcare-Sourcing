@@ -63,6 +63,34 @@ export interface TalentFlowPerson {
   specialty: string | null;
   /** Departures only: when they first started at the company (earliest role there). */
   stint_start_date?: string | null;
+  /**
+   * Talent Flow reports only. How a joiner arrived: hired from outside, kept on
+   * after training here (fellow or resident who stayed), or already on staff
+   * and changed title. The company panel never sets it: it drops the last two.
+   */
+  move?: HireMove;
+}
+
+export type HireMove = "external" | "homegrown" | "internal";
+
+/** Residency, fellowship and the like. Shared with flow-report.ts. */
+export const TRAINING_TITLE = /\b(resident|residency|fellow|fellowship|pgy-?\d?|chief resident|house ?staff|house officer|medical student|nursing student|student nurse|graduate nurse|trainee)\b/i;
+export const NOT_TRAINING_TITLE = /\b(fellow of (the|american|royal)|research fellow|program (manager|coordinator|director)|residency coordinator)\b/i;
+export const isTrainingTitle = (title: string | null | undefined) => {
+  const s = String(title ?? "");
+  return TRAINING_TITLE.test(s) && !NOT_TRAINING_TITLE.test(s);
+};
+
+export interface ClassifyOptions {
+  /**
+   * Talent Flow mode. People already at the company are kept and labelled
+   * (homegrown or internal) instead of dropped, and the previous employer is
+   * looked for harder, so every joiner is accounted for.
+   * Why (HSS audit, 2026-12-30): 29 of 81 doctors were dropped as internal
+   * moves, among them fellows who stayed on as attendings, and 16 of 42 kept
+   * hires showed no previous employer.
+   */
+  flow?: boolean;
 }
 
 export type ExclusionReason =
@@ -176,7 +204,7 @@ export type Classified =
  * A HIRE: a current entry at the company that started on or after `sinceISO`,
  * for someone who was not already there.
  */
-export function classifyHire(person: Any, target: Target, sinceISO: string): Classified {
+export function classifyHire(person: Any, target: Target, sinceISO: string, opts: ClassifyOptions = {}): Classified {
   const since = t(sinceISO);
   const { current, past } = employment(person);
   const atTarget = targetPredicate(target, person);
@@ -187,18 +215,24 @@ export function classifyHire(person: Any, target: Target, sinceISO: string): Cla
   // Earliest start among the recent target roles is the arrival date.
   const arrival = Math.min(...recent.map((e) => t(e.start_date)));
   // Already there: another current target role that started before the window.
-  if (targetCurrent.some((e) => Number.isFinite(t(e.start_date)) && t(e.start_date) < since)) {
-    return { keep: false, reason: "internal_move" };
-  }
+  const stillHeld = targetCurrent.find((e) => Number.isFinite(t(e.start_date)) && t(e.start_date) < since) ?? null;
   // Promotion or quick return: a past target role that ended near the arrival.
-  if (
-    past.some((e) => atTarget(e) && Number.isFinite(t(e.end_date)) &&
-      t(e.end_date) >= arrival - INTERNAL_MOVE_WINDOW_DAYS * DAY)
-  ) {
-    return { keep: false, reason: "internal_move" };
-  }
+  const justEnded = past
+    .filter((e) => atTarget(e) && Number.isFinite(t(e.end_date)) && t(e.end_date) >= arrival - INTERNAL_MOVE_WINDOW_DAYS * DAY)
+    .sort(byDateDesc("end_date"))[0] ?? null;
+  if ((stillHeld || justEnded) && !opts.flow) return { keep: false, reason: "internal_move" };
 
-  const roleEntry = recent.find((e) => e?.is_default === true) ?? recent[0];
+  let roleEntry = recent.find((e) => e?.is_default === true) ?? recent[0];
+  let prior: Any = justEnded ?? stillHeld;
+  if (opts.flow) {
+    // The role they hold now is the working one, not a training entry left open on the profile.
+    const working = recent.filter((e) => !isTrainingTitle(entryTitle(e)));
+    if (isTrainingTitle(entryTitle(roleEntry)) && working.length) roleEntry = working.find((e) => e?.is_default === true) ?? working[0];
+    // Fellowship and the staff job both started inside the window and both still listed.
+    if (!prior && !isTrainingTitle(entryTitle(roleEntry))) {
+      prior = recent.find((e) => e !== roleEntry && isTrainingTitle(entryTitle(e)) && t(e.start_date) < t(roleEntry.start_date)) ?? null;
+    }
+  }
   // Side role: the target entry is secondary and the primary job is elsewhere.
   const primaryElsewhere = current.some((e) => e?.is_default === true && !atTarget(e));
   if (roleEntry?.is_default !== true && primaryElsewhere) return { keep: false, reason: "side_role" };
@@ -206,14 +240,25 @@ export function classifyHire(person: Any, target: Target, sinceISO: string): Cla
   if (NON_EMPLOYEE_TITLE.test(entryTitle(roleEntry) ?? "")) return { keep: false, reason: "non_employee" };
 
   // Previous employer: the most recent non-target job that ended by the arrival.
-  const previous = past
-    .filter((e) =>
-      !atTarget(e) && Number.isFinite(t(e.end_date)) &&
-      t(e.end_date) <= arrival + HANDOFF_TOLERANCE_DAYS * DAY &&
-      t(e.end_date) >= arrival - PREVIOUS_JOB_MAX_GAP_DAYS * DAY &&
-      !NON_EMPLOYEE_TITLE.test(entryTitle(e) ?? "")
-    )
+  const elsewhere = past.filter((e) => !atTarget(e) && !NON_EMPLOYEE_TITLE.test(entryTitle(e) ?? ""));
+  const endedBy = elsewhere.filter((e) => Number.isFinite(t(e.end_date)) && t(e.end_date) <= arrival + HANDOFF_TOLERANCE_DAYS * DAY);
+  let previous: Any = endedBy
+    .filter((e) => t(e.end_date) >= arrival - PREVIOUS_JOB_MAX_GAP_DAYS * DAY)
     .sort(byDateDesc("end_date"))[0] ?? null;
+  let move: HireMove | undefined;
+  if (opts.flow) {
+    if (prior) {
+      // Already here. Trained here and stayed on is its own pipeline; anything else is a title change.
+      previous = prior;
+      move = isTrainingTitle(entryTitle(prior)) && !isTrainingTitle(entryTitle(roleEntry)) ? "homegrown" : "internal";
+    } else {
+      move = "external";
+      // Still nothing: the last job before this one whatever the gap, then one with no end date that began earlier.
+      previous ??= endedBy.sort(byDateDesc("end_date"))[0] ??
+        elsewhere.filter((e) => !Number.isFinite(t(e.end_date)) && Number.isFinite(t(e.start_date)) && t(e.start_date) < arrival).sort(byDateDesc("start_date"))[0] ??
+        null;
+    }
+  }
   const role = classifyRole(entryTitle(roleEntry));
 
   return {
@@ -236,6 +281,7 @@ export function classifyHire(person: Any, target: Target, sinceISO: string): Cla
       seniority_level: roleEntry?.seniority_level ?? null,
       role_group: role.group,
       specialty: role.specialty,
+      ...(move ? { move } : {}),
     },
   };
 }
@@ -306,6 +352,7 @@ export function classifyAll(
   target: Target,
   sinceISO: string,
   direction: "hires" | "departures",
+  opts: ClassifyOptions = {},
 ): ClassifiedList {
   const excluded = emptyExclusions();
   const seen = new Set<string>();
@@ -318,7 +365,7 @@ export function classifyAll(
     }
     if (key) seen.add(key);
     const c = direction === "hires"
-      ? classifyHire(row, target, sinceISO)
+      ? classifyHire(row, target, sinceISO, opts)
       : classifyDeparture(row, target, sinceISO);
     if (c.keep) people.push(c.person);
     else excluded[c.reason]++;

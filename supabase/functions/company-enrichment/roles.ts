@@ -64,7 +64,7 @@ const CLINICAL_SUPPORT = /\b(medical assistant|cma|rma|nrcma|ccma|surgical (tech
 const ADMIN = /\b(manager|management|coordinator|director|administrator|administrative|admin|billing|biller|coder|coding|front desk|receptionist|scheduler|scheduling|office|accounting|accountant|bookkeeper|payroll|credentialing|compliance|insurance|prior auth\w*|authorization|patient (services|access|relations|advocate|representative)|representative|specialist|clerk|secretary|human resources|hr|it|ceo|coo|cfo|cmo|president|vice president|vp|owner|partner|consultant|analyst|operations|executive|assistant|concierge|client)\b/;
 
 /** Physician specialties by title wording, broad level. Subspecialty (spine, sports, hand…) comes from SUBSPECIALTIES. */
-const SPECIALTY_PATTERNS: ReadonlyArray<[RegExp, string]> = [
+export const SPECIALTY_PATTERNS: ReadonlyArray<[RegExp, string]> = [
   [/\b(plastic|cosmetic surg|aesthetic surg|reconstructive surg|craniofacial)\w*/, "Plastic surgery"],
   [/\borthop(a)?edi\w*|\borthop(a)?edist\b/, "Orthopaedics"],
   [/\bneurosurg\w*|\bneurological surgeon\b/, "Neurosurgery"],
