@@ -361,10 +361,10 @@ export default function TalentFlowReport() {
                 <dl className="divide-y divide-border/60 text-[13.5px]">
                   {([
                     [dirCheck.listed.toLocaleString(), <>people listed today on <a href={dirCheck.url} target="_blank" rel="noreferrer" className="font-medium text-foreground underline decoration-border underline-offset-4 transition-colors duration-150 hover:decoration-foreground">{dirCheck.source}</a></>],
-                    [`${dirCheck.joined_listed} of ${dirCheck.joined_checked}`, "people who joined are on it"],
-                    [String(dirCheck.still_listed), "had ended a title here but are still listed, so they are not counted as left"],
+                    [`${view.hires.filter((p) => p.listed === true).length} of ${view.hires.filter((p) => p.listed !== undefined).length}`, `people who joined ${inWhen} are on it`],
+                    [String(dirCheck.still_listed), "had ended a title here but are still listed, so they are not counted as left (whole report)"],
                     ...(dirCheck.found_left ? [[String(dirCheck.found_left), "left without closing the job out on their profile"] as [string, string]] : []),
-                    [String(dirCheck.unverified), "profiles named the facility but showed no sign of working there, and were left out"],
+                    [String(dirCheck.unverified), "profiles named the facility but showed no sign of working there, and were left out (whole report)"],
                   ] as [string, ReactNode][]).map(([n, label], i) => (
                     <div key={i} className="flex items-baseline gap-4 py-2.5">
                       <dt className="w-[76px] shrink-0 font-display text-[17px] font-semibold tabular-nums text-foreground">{n}</dt>

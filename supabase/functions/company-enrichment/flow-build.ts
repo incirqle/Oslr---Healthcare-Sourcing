@@ -117,7 +117,11 @@ export async function buildFlowReport(m: EntityMatcher, domain: string | null, s
   const sh = shapeFlow(hires.people, "hires", spec);
   const sd = shapeFlow(deps_.people, "departures", spec);
   // The other half of "who have we lost": residents and fellows who finished here and went elsewhere.
-  const alumni = spec.group === "trainees" ? [] : shapeAlumni(deps_.people, spec);
+  // A report about a training role itself (the trainees group, a typed "fellow") lists them as left instead.
+  const aboutTraining = spec.group === "trainees" || spec.titles.some((t) => isTrainingTitle(t));
+  const alumni = aboutTraining ? [] : shapeAlumni(deps_.people, spec);
+  // Nobody is in both lists: a typed title such as "internal medicine" also matches "Internal Medicine Resident".
+  if (!aboutTraining) sd.people = sd.people.filter((p) => !isTrainingTitle(p.previous_title));
 
   const check = { joined_checked: 0, joined_listed: 0, still_listed: 0, found_left: 0, unverified: 0 };
   const tag = <T extends TalentFlowPerson>(p: T, l: Listing | null): T => (l === "listed" || l === "not_listed" ? { ...p, listed: l === "listed" } : p);

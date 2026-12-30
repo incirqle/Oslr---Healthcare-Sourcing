@@ -111,3 +111,12 @@ Deno.test("no directory: the report still builds, nothing is flagged, and a fail
   assertEquals(r.directory, null);
   assertEquals(r.hires.map((p) => p.listed), [undefined]);
 });
+
+Deno.test("a trainee whose title contains the typed words is in one list only", async () => {
+  const resident = person("Im Resident", [job("Hospitalist", "Kaiser Permanente", "2025-07-01", null, true)], [job("Internal Medicine Resident", HSS, "2022-07-01", "2025-06-30")]);
+  const r = await run([], [resident], directory, { group: null, titles: ["internal medicine"] });
+  assertEquals([r.departures.length, r.alumni.length], [0, 1]);
+  // A report about the training role itself lists them as left.
+  const t = await run([], [resident], directory, { group: null, titles: ["internal medicine resident"] });
+  assertEquals([t.departures.length, t.alumni.length], [1, 0]);
+});

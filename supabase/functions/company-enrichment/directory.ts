@@ -142,12 +142,40 @@ const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (
 const MAX_FILES = 30;
 const MAX_BYTES = 20_000_000;
 
-export type Getter = (url: string, timeoutMs: number) => Promise<string | null>;
+/** The whole read gives up after this long, so a slow site never holds a report. */
+const BUDGET_MS = 30_000;
 
-export const httpGet: Getter = async (url, timeoutMs) => {
+export type Getter = (url: string, timeoutMs: number, allowed?: (url: string) => boolean) => Promise<string | null>;
+
+/**
+ * Only the facility's own site is ever read: https, its domain or a subdomain,
+ * never an IP address. A site's robots.txt, sitemap index and redirects are
+ * outside text and could otherwise point the server anywhere.
+ */
+export function onSite(url: string, host: string): boolean {
+  let u: URL;
+  try { u = new URL(url); } catch { return false; }
+  if (u.protocol !== "https:" || u.port || u.username || u.password) return false;
+  const h = u.hostname.toLowerCase();
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(h)) return false;
+  return h === host || h.endsWith(`.${host}`);
+}
+
+export const httpGet: Getter = async (url, timeoutMs, allowed = () => true) => {
   try {
-    const res = await fetch(url, { headers: { "User-Agent": UA, Accept: "*/*" }, signal: AbortSignal.timeout(timeoutMs), redirect: "follow" });
-    if (!res.ok || !res.body) { await res.body?.cancel(); return null; }
+    const signal = AbortSignal.timeout(timeoutMs);
+    let res: Response | null = null;
+    for (let hop = 0, next = url; hop < 4; hop++) {
+      if (!allowed(next)) return null;
+      res = await fetch(next, { headers: { "User-Agent": UA, Accept: "*/*" }, signal, redirect: "manual" });
+      const to = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
+      if (!to) break;
+      await res.body?.cancel();
+      next = new URL(to, next).toString();
+      res = null;
+    }
+    if (!res || !res.ok || !res.body) { await res?.body?.cancel(); return null; }
+    if (Number(res.headers.get("content-length") ?? 0) > MAX_BYTES) { await res.body.cancel(); return null; }
     let bytes = new Uint8Array(await res.arrayBuffer());
     if (bytes.byteLength > MAX_BYTES) return null;
     if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
@@ -167,27 +195,32 @@ const cleanHost = (d: string) => d.trim().toLowerCase().replace(/^https?:\/\//, 
 /** Reads the facility's site and returns its staff directory, or null. Never throws. */
 export async function readDirectory(domain: string | null | undefined, get: Getter = httpGet): Promise<Directory | null> {
   const host = cleanHost(String(domain ?? ""));
-  if (!host.includes(".")) return null;
+  if (!onSite(`https://${host}/`, host)) return null;
+  const allowed = (u: string) => onSite(u, host);
+  const deadline = Date.now() + BUDGET_MS;
   const hosts = [`www.${host}`, host, ...["doctors", "providers", "physicians", "findadoctor"].map((p) => `${p}.${host}`)];
-  const robots = await Promise.all(hosts.map((h) => get(`https://${h}/robots.txt`, 8000)));
+  const robots = await Promise.all(hosts.map((h) => get(`https://${h}/robots.txt`, 8000, allowed).catch(() => null)));
   const queue: string[] = [];
   hosts.forEach((h, i) => {
-    const listed = [...(robots[i] ?? "").matchAll(/^sitemap:\s*(\S+)/gim)].map((m) => m[1]);
+    const listed = [...(robots[i] ?? "").matchAll(/^sitemap:\s*(\S+)/gim)].map((m) => m[1]).filter(allowed);
     if (listed.length) queue.push(...listed);
     else if (i < 2 || robots[i] !== null) queue.push(`https://${h}/sitemap.xml`);
   });
   const seen = new Set<string>();
   const urls: string[] = [];
   let files = 0;
-  while (queue.length && files < MAX_FILES) {
+  while (queue.length && files < MAX_FILES && Date.now() < deadline) {
     const batch = queue.splice(0, 5).filter((u) => !seen.has(u));
     batch.forEach((u) => seen.add(u));
     files += batch.length;
-    const pages = await Promise.all(batch.map((u) => get(u, 15000)));
+    const pages = await Promise.all(batch.map((u) => get(u, Math.max(1000, Math.min(15000, deadline - Date.now())), allowed).catch(() => null)));
     for (const xml of pages) {
       if (!xml) continue;
       const locs = sitemapLocs(xml);
       if (/<sitemapindex/i.test(xml)) {
+        const own = locs.filter(allowed);
+        locs.length = 0;
+        locs.push(...own);
         // Staff pages first: a large site can list hundreds of files.
         queue.unshift(...locs.filter((u) => PROFILE_HINT.test(u)));
         queue.push(...locs.filter((u) => !PROFILE_HINT.test(u)));

@@ -1,5 +1,5 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { buildDirectory, directoryIndex, nameTokens, readDirectory, sitemapLocs } from "./directory.ts";
+import { buildDirectory, directoryIndex, nameTokens, onSite, readDirectory, sitemapLocs } from "./directory.ts";
 
 const doctors = ["sabrina-strickland", "alejandro-gonzalez-della-valle", "stephane-owusu-sarpong", "michael-fu", "william-smith", "katherine-jones-md", "robert-marx", "anne-kelly", "david-mayman", "scott-rodeo", "edwin-su"];
 const site = [
@@ -59,4 +59,21 @@ Deno.test("readDirectory: robots.txt, a sitemap index, then the staff sitemap; n
   assertEquals(await readDirectory("hss.edu", () => Promise.resolve(null)), null);
   assertEquals(await readDirectory("", () => Promise.reject(new Error("x"))), null);
   assertEquals(sitemapLocs("<loc>https://a.org/x?a=1&amp;b=2</loc>"), ["https://a.org/x?a=1&b=2"]);
+});
+
+Deno.test("readDirectory: only the facility's own site is ever fetched", async () => {
+  assertEquals(onSite("https://doctors.hss.edu/sitemap.xml", "hss.edu"), true);
+  assertEquals(onSite("http://www.hss.edu/sitemap.xml", "hss.edu"), false);
+  assertEquals(onSite("https://evilhss.edu/sitemap.xml", "hss.edu"), false);
+  assertEquals(onSite("https://169.254.169.254/latest", "169.254.169.254"), false);
+  assertEquals(onSite("https://localhost/x", "localhost"), false);
+  const asked: string[] = [];
+  const pages: Record<string, string> = {
+    "https://www.hss.edu/robots.txt": "Sitemap: http://169.254.169.254/a.xml\nSitemap: https://internal.example.com/b.xml\nSitemap: https://www.hss.edu/sitemap.xml",
+    "https://www.hss.edu/sitemap.xml": "<sitemapindex><sitemap><loc>https://10.0.0.1/c.xml</loc></sitemap><sitemap><loc>https://other.org/d.xml</loc></sitemap></sitemapindex>",
+  };
+  await readDirectory("hss.edu", (u) => { asked.push(u); return Promise.resolve(pages[u] ?? null); });
+  assertEquals(asked.every((u) => onSite(u, "hss.edu")), true);
+  assertEquals(await readDirectory("10.0.0.1", (u) => { asked.push(u); return Promise.resolve(null); }), null);
+  assertEquals(asked.some((u) => u.includes("10.0.0.1")), false);
 });
