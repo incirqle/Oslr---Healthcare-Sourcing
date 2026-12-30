@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChevronDown, Download, Workflow } from "lucide-react";
 import { Link } from "react-router-dom";
 import { facilityHref } from "@/lib/talent-flow";
+import { useTalentFlowAccess } from "@/hooks/useTalentFlowAccess";
 import { useCompanyBrief, type PullGroup } from "@/hooks/useCompanyBrief";
 import { CompanyHeader, OverviewPanel } from "./company-intel/OverviewPanel";
 import { PeoplePanel } from "./company-intel/PeoplePanel";
@@ -56,6 +57,7 @@ const TAB = "rounded-full px-4 py-1.5 text-[13.5px] font-medium text-muted-foreg
 export function CompanyIntelModal({ open, onOpenChange, companyName, domain, companyId }: CompanyIntelModalProps) {
   const seedDomain = useMemo(() => normalizeDomain(domain) ?? resolveCompanyDomain(companyName), [domain, companyName]);
   const s = useCompanyBrief({ open, companyName, domain: seedDomain, companyId });
+  const { allowed: talentFlow } = useTalentFlowAccess();
   const [tab, setTab] = useState("overview");
   const [focusGroup, setFocusGroup] = useState<PullGroup | null>(null);
   useEffect(() => { if (open) { setTab("overview"); setFocusGroup(null); } }, [open, companyName]);
@@ -77,13 +79,13 @@ export function CompanyIntelModal({ open, onOpenChange, companyName, domain, com
                 <TabsTrigger value="movement" className={TAB}>Movement</TabsTrigger>
               </TabsList>
               <div className="flex items-center gap-2">
-              <Link
+              {talentFlow && <Link
                 to={facilityHref({ name: s.base?.display_name ?? companyName, domain: s.base?.company_website_domain ?? seedDomain, id: s.base?.company_id ?? companyId })}
                 className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground transition-transform duration-150 active:scale-[0.97]"
               >
                 <Workflow className="h-3.5 w-3.5" />
                 Talent Flow
-              </Link>
+              </Link>}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button

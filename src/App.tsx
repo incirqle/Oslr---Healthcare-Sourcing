@@ -11,6 +11,7 @@ import MarketingPage from "./marketing/MarketingPage";
 import { MARKETING_ROUTES } from "./marketing/routes";
 import Dashboard from "./pages/Dashboard";
 import { ProtectedRoute } from "./components/ProtectedRoute";
+import { TalentFlowGate } from "./components/TalentFlowGate";
 import { AuthProvider } from "./hooks/useAuth";
 import SearchPage from "./pages/SearchPage";
 import Projects from "./pages/Projects";
@@ -38,6 +39,11 @@ const P = ({ children }: { children: React.ReactNode }) => (
   <ProtectedRoute>{children}</ProtectedRoute>
 );
 
+/** Talent Flow pages: signed in, and on the approved list. */
+const TF = ({ children }: { children: React.ReactNode }) => (
+  <ProtectedRoute><TalentFlowGate>{children}</TalentFlowGate></ProtectedRoute>
+);
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
@@ -63,9 +69,9 @@ const App = () => (
             <Route path="/projects/:id/connections" element={<P><ProjectConnections /></P>} />
             <Route path="/agents" element={<P><Agents /></P>} />
             <Route path="/agents/:id" element={<P><AgentDetail /></P>} />
-            <Route path="/talent-flow" element={<P><TalentFlow /></P>} />
-            <Route path="/talent-flow/facility" element={<P><TalentFlowFacility /></P>} />
-            <Route path="/talent-flow/reports/:id" element={<P><TalentFlowReport /></P>} />
+            <Route path="/talent-flow" element={<TF><TalentFlow /></TF>} />
+            <Route path="/talent-flow/facility" element={<TF><TalentFlowFacility /></TF>} />
+            <Route path="/talent-flow/reports/:id" element={<TF><TalentFlowReport /></TF>} />
             <Route path="/contacts" element={<P><Contacts /></P>} />
             <Route path="/integrations" element={<P><Integrations /></P>} />
             <Route path="/campaigns/*" element={<Navigate to="/projects" replace />} />

@@ -246,6 +246,13 @@
       "when": 1798639093517,
       "tag": "0034_create_talent_flow_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798640480908,
+      "tag": "0035_talent_flow_access",
+      "breakpoints": true
     }
   ]
 }

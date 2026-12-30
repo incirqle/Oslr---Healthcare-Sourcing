@@ -34,6 +34,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Link } from "react-router-dom";
 import { projectPath } from "@/lib/project-navigation";
 import { requestSearchReset } from "@/lib/search-reset";
+import { useTalentFlowAccess } from "@/hooks/useTalentFlowAccess";
 
 const mainNav = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
@@ -53,6 +54,8 @@ const settingsNav = [
 
 export function AppSidebar({ projectId, projectName }: { projectId?: string; projectName?: string }) {
   const { user, signOut } = useAuth();
+  const { allowed: talentFlow } = useTalentFlowAccess();
+  const nav = mainNav.filter((item) => item.url !== "/talent-flow" || talentFlow);
   const initials = user?.email?.slice(0, 2).toUpperCase() ?? "ME";
 
   return (
@@ -83,7 +86,7 @@ export function AppSidebar({ projectId, projectName }: { projectId?: string; pro
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {mainNav.map((item) => (
+              {nav.map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton asChild>
                     <NavLink

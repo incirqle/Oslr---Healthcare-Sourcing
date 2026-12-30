@@ -2417,6 +2417,25 @@ export type Database = {
         }
         Relationships: []
       }
+      talent_flow_access: {
+        Row: {
+          created_at: string
+          email: string
+          note: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          note?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          note?: string | null
+        }
+        Relationships: []
+      }
       talent_flow_reports: {
         Row: {
           company_id: string
@@ -2754,6 +2773,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      has_talent_flow_access: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       internal_job_headers: { Args: Record<PropertyKey, never>; Returns: Json }
       is_company_member: {
         Args: { _company_id: string; _user_id: string }
@@ -2776,6 +2799,10 @@ export type Database = {
       spend_credits: {
         Args: { _amount: number; _company_id: string }
         Returns: number
+      }
+      user_has_talent_flow_access: {
+        Args: { _user_id: string }
+        Returns: boolean
       }
       wake_export_sync: { Args: Record<PropertyKey, never>; Returns: undefined }
     }

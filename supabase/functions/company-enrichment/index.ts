@@ -540,6 +540,10 @@ Deno.serve(async (req) => {
     }
 
     if (action === "flow_count" || action === "flow_report") {
+      // Talent Flow is open only to approved people, checked here and never taken from the browser.
+      const { data: flowAllowed, error: flowAccessErr } = await supabase.rpc("user_has_talent_flow_access", { _user_id: caller.userId });
+      if (flowAccessErr) throw new Error(flowAccessErr.message);
+      if (flowAllowed !== true) return json({ error: "Talent Flow isn't available on this account." }, 403);
       const spec = parseSpec(body ?? {});
       if (!spec) return json({ error: "Choose a role group or type at least one job title." }, 400);
       const sk = specKey(spec);
